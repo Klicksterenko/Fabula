@@ -1,0 +1,78 @@
+from __future__ import annotations
+
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QLabel,
+    QListWidget,
+    QPushButton,
+    QVBoxLayout,
+    QWidget
+)
+
+
+class OutfitPanel(QWidget):
+    """Панель текущего наряда персонажа."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(8, 6, 8, 6)
+        layout.setSpacing(10)
+
+        title = QLabel("Текущий наряд")
+        title.setObjectName("SectionTitle")
+        layout.addWidget(title)
+
+        self.group_box = OutfitContentWidget()
+
+        layout.addWidget(self.group_box, stretch=1)
+
+    def connect_signals(self, add_slot, remove_slot, clear_slot):
+        self.group_box.connect_signals(add_slot, remove_slot, clear_slot)
+
+    def set_outfit(self, outfit: list[dict]):
+        self.group_box.set_outfit(outfit)
+
+
+class OutfitContentWidget(QWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(10)
+
+        self.meta_label = QLabel("0 предметов")
+        self.meta_label.setObjectName("SectionHint")
+        layout.addWidget(self.meta_label)
+
+        self.outfit_list = QListWidget()
+        layout.addWidget(self.outfit_list, stretch=1)
+
+        btn_layout = QHBoxLayout()
+        btn_layout.setSpacing(8)
+        self.btn_add = QPushButton("Добавить из гардероба")
+        self.btn_remove = QPushButton("Удалить из наряда")
+        self.btn_clear = QPushButton("Очистить наряд")
+
+        btn_layout.addWidget(self.btn_add)
+        btn_layout.addWidget(self.btn_remove)
+        btn_layout.addWidget(self.btn_clear)
+        layout.addLayout(btn_layout)
+
+    def set_outfit(self, outfit: list[dict]) -> None:
+        self.outfit_list.clear()
+        for item in outfit:
+            cat = item.get("category", "Другое")
+            name = item.get("name", "—")
+            self.outfit_list.addItem(f"[{cat}] {name}")
+        self.meta_label.setText(f"{len(outfit)} предметов")
+
+    def connect_signals(self, add_slot, remove_slot, clear_slot):
+        self.btn_add.clicked.connect(add_slot)
+        self.btn_remove.clicked.connect(remove_slot)
+        self.btn_clear.clicked.connect(clear_slot)
+
+    def current_row(self) -> int:
+        return self.outfit_list.currentRow()

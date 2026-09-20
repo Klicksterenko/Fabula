@@ -1,0 +1,98 @@
+QWidget#rp_find_replace_bar {
+    background-color: transparent;
+}
+
+QWidget#rp_find_replace_bar QWidget#popup_container {
+    background-color: #252526;
+    border: 1px solid #3c3c3c;
+    border-radius: 2px;
+}
+
+QWidget#find_field_shell {
+    background-color: #3c3c3c;
+    border: 1px solid #3c3c3c;
+    border-radius: 2px;
+    min-height: 26px;
+}
+
+QWidget#find_field_shell:hover {
+    border-color: #565656;
+}
+
+QWidget#find_field_shell[focused="true"] {
+    border-color: #007acc;
+    background-color: #3c3c3c;
+}
+
+QWidget#find_field_shell[matchState="none"] {
+    border-color: #be1100;
+}
+
+QWidget#rp_find_replace_bar QLineEdit#find_inner_edit {
+    background: transparent;
+    color: #cccccc;
+    border: none;
+    padding: 3px 2px;
+    min-height: 18px;
+    selection-background-color: #264f78;
+    selection-color: #ffffff;
+}
+
+QWidget#rp_find_replace_bar QLineEdit#find_inner_edit:focus {
+    border: none;
+    background: transparent;
+}
+
+QLabel#find_status {
+    color: #bbbbbb;
+    font-size: 11px;
+    padding: 0 2px;
+}
+
+QLabel#find_status[matchState="found"] {
+    color: #89d185;
+}
+
+QLabel#find_status[matchState="none"] {
+    color: #f48771;
+}
+
+QWidget#rp_find_replace_bar QToolButton {
+    background-color: transparent;
+    color: #c8c8c8;
+    border: none;
+    border-radius: 3px;
+    padding: 0;
+}
+
+QWidget#rp_find_replace_bar QToolButton:hover {
+    background-color: #3a3d41;
+}
+
+QWidget#rp_find_replace_bar QToolButton:pressed {
+    background-color: #45494e;
+}
+
+QWidget#rp_find_replace_bar QToolButton:disabled {
+    color: #6e6e6e;
+}
+
+QWidget#rp_find_replace_bar QToolButton#find_expand_btn {
+    color: #bbbbbb;
+}
+
+QWidget#rp_find_replace_bar QToolButton#find_toggle_btn {
+    font-size: 11px;
+    font-weight: 600;
+    color: #bbbbbb;
+}
+
+QWidget#rp_find_replace_bar QToolButton#find_toggle_btn:checked {
+    background-color: #007acc;
+    color: #ffffff;
+}
+
+QWidget#rp_find_replace_bar QToolButton#find_close_btn:hover {
+    background-color: #e81123;
+    color: #ffffff;
+}

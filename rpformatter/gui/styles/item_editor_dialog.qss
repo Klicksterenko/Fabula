@@ -1,0 +1,30 @@
+QDialog {
+    background-color: #121212;
+    color: #f5f5f5;
+}
+
+QLabel {
+    color: #f5f5f5;
+}
+
+QLineEdit,
+QTextEdit,
+QComboBox {
+    background-color: #1f1f1f;
+    border: 1px solid #444444;
+    border-radius: 4px;
+    padding: 6px;
+    color: #f5f5f5;
+}
+
+QPushButton {
+    background-color: #2a2a2a;
+    color: #ffffff;
+    border: none;
+    border-radius: 4px;
+    padding: 8px 16px;
+}
+
+QPushButton:hover {
+    background-color: #3a3a3a;
+}

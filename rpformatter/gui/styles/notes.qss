@@ -1,0 +1,46 @@
+/* ==================== ПАНЕЛЬ ЗАМЕТОК ==================== */
+
+QWidget#rp_notes_panel {
+    background-color: #090909;
+    border-right: 1px solid #202020;
+}
+
+QLineEdit {
+    background-color: #121212;
+    color: #f5f5f5;
+    border: 1px solid #2d2d2d;
+    border-radius: 8px;
+    padding: 7px 10px;
+}
+
+QLineEdit:focus {
+    border-color: #3a3a3a;
+}
+
+QListWidget#rp_notes_list {
+    background-color: #121212;
+    color: #f5f5f5;
+    border: 1px solid #2a2a2a;
+    border-radius: 8px;
+    padding: 4px;
+    outline: none;
+}
+
+QListWidget#rp_notes_list::item {
+    padding: 8px 10px;
+    border-radius: 6px;
+}
+
+QListWidget#rp_notes_list::item:selected {
+    background-color: #2a2a2a;
+    color: #ffffff;
+}
+
+QListWidget#rp_notes_list::item:hover:!selected {
+    background-color: #1e1e1e;
+}
+
+QWidget#rp_editor_toolbar {
+    background-color: transparent;
+    border-top: 1px solid #2c2c2c;
+}

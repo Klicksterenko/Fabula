@@ -1,0 +1,65 @@
+QWidget#popup_container {
+    background-color: #0f0f0f;
+    border: 1px solid #2a2a2a;
+    border-radius: 12px;
+}
+
+QLabel#popup_title {
+    font-size: 14px;
+    font-weight: bold;
+    color: #e0e0e0;
+    padding: 6px 0 2px 4px;
+    background-color: transparent;
+}
+
+QWidget#rp_notes_popup QLineEdit {
+    background-color: #121212;
+    color: #f5f5f5;
+    border: 1px solid #2d2d2d;
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 12px;
+}
+
+QWidget#rp_notes_popup QLineEdit:focus {
+    border-color: #3a3a3a;
+}
+
+QListWidget#rp_notes_list {
+    background-color: #121212;
+    color: #f5f5f5;
+    border: 1px solid #2a2a2a;
+    border-radius: 8px;
+    padding: 4px;
+    outline: none;
+    font-size: 12px;
+}
+
+QListWidget#rp_notes_list::item {
+    padding: 8px 10px;
+    border-radius: 6px;
+}
+
+QListWidget#rp_notes_list::item:selected {
+    background-color: #2a2a2a;
+    color: #ffffff;
+}
+
+QListWidget#rp_notes_list::item:hover:!selected {
+    background-color: #1e1e1e;
+}
+
+QWidget#rp_notes_popup QPushButton {
+    background-color: transparent;
+    border: none;
+    border-radius: 6px;
+    padding: 6px;
+}
+
+QWidget#rp_notes_popup QPushButton:hover {
+    background-color: #1e1e1e;
+}
+
+QWidget#rp_notes_popup QPushButton:pressed {
+    background-color: #2a2a2a;
+}

@@ -1,0 +1,75 @@
+/* ==================== РЕДАКТОР И ВКЛАДКИ ==================== */
+
+QWidget#rp_central {
+    background-color: #090909;
+}
+
+QWidget#rp_main_panel {
+    background-color: #090909;
+}
+
+QLabel#rp_editor_title {
+    color: #f5f5f5;
+    font-size: 18px;
+    font-family: "Bahnschrift", sans-serif;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    padding: 2px 0 6px 0;
+}
+
+QTextEdit#rp_output {
+    background-color: #121212;
+    color: #f5f5f5;
+    border: 1px solid #2c2c2c;
+    padding: 10px;
+}
+
+QWidget#rp_editor_toolbar {
+    background-color: #0b0b0b;
+    border-top: 1px solid #2c2c2c;
+}
+
+QCheckBox {
+    color: #e5e7eb;
+}
+
+/* Вкладки */
+QTabWidget::pane {
+    top: -1px;
+    background-color: #0f0f0f;
+}
+
+QTabBar::tab {
+    background: transparent;
+    color: #c7c7c7;
+    border: none;
+    padding: 8px 12px;
+    min-width: 90px;
+    margin-right: 1px;
+}
+
+QTabBar::tab:selected {
+    background: #222222;
+    color: #ffffff;
+}
+
+QTabBar::tab:hover:!selected {
+    background: #161616;
+}
+
+QToolButton {
+    background-color: none;
+    color: #d1d5db;
+    border: none;
+    font-size: 24px;
+    font-weight: 700;
+}
+
+QToolButton:hover {
+    color: #eeeeee
+}
+
+QToolButton:pressed {
+    background-color: #2a2a2a;
+    color: #ffffff;
+}

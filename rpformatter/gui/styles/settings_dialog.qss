@@ -1,0 +1,146 @@
+QDialog#SettingsManagerDialog {
+    background-color: #090909;
+    color: #f5f5f5;
+}
+
+QWidget#SettingsSidebar {
+    background-color: #0c0c0c;
+    border-right: 1px solid #262626;
+}
+
+QWidget#SettingsFormPane {
+    background-color: #090909;
+}
+
+QLabel {
+    color: #f5f5f5;
+}
+
+QLabel#DialogTitle {
+    font-size: 22pt;
+    font-weight: 600;
+    color: #ffffff;
+    padding: 0 0 4px 0;
+}
+
+QLabel#DialogSubtitle {
+    font-size: 14pt;
+    color: #9ca3af;
+}
+
+QLabel#SectionTitle {
+    font-size: 16pt;
+    font-weight: 600;
+    color: #ebebeb;
+    margin-top: 4px;
+}
+
+QLabel#FieldHint {
+    font-size: 14pt;
+    color: #6b7280;
+}
+
+QLabel#CharCounter {
+    font-size: 14pt;
+    color: #6b7280;
+}
+
+QLineEdit, QPlainTextEdit, QComboBox {
+    font-size: 16pt;
+    background-color: #111111;
+    border: 1px solid #2f2f2f;
+    border-radius: 6px;
+    padding: 8px 10px;
+    color: #f5f5f5;
+    selection-background-color: #374151;
+}
+
+QLineEdit:focus, QPlainTextEdit:focus {
+    border: 1px solid #4b5563;
+}
+
+QListWidget#SettingsList {
+    background-color: #101010;
+    border: 1px solid #2b2b2b;
+    border-radius: 8px;
+    color: #f5f5f5;
+    outline: none;
+    padding: 4px;
+    font-size: 16pt;
+}
+
+QListWidget#SettingsList::item {
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin: 2px 4px;
+}
+
+QListWidget#SettingsList::item:selected {
+    background-color: #1f2937;
+    border: 1px solid #374151;
+}
+
+QListWidget#SettingsList::item:hover:!selected {
+    background-color: #161616;
+}
+
+QScrollArea {
+    border: none;
+    background: transparent;
+}
+
+QPushButton {
+    background-color: #1f1f1f;
+    color: #ffffff;
+    border: 1px solid #2f2f2f;
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-size: 16pt;
+}
+
+QPushButton:hover {
+    background-color: #2a2a2a;
+}
+
+QPushButton:pressed {
+    background-color: #181818;
+}
+
+QPushButton#PrimaryButton {
+    background-color: #2563eb;
+    border: 1px solid #3b82f6;
+    font-weight: 600;
+    padding: 10px 22px;
+}
+
+QPushButton#PrimaryButton:hover {
+    background-color: #1d4ed8;
+}
+
+QPushButton#SecondaryButton {
+    background-color: #181818;
+    color: #c4c4c4;
+}
+
+QPushButton#IconToolButton {
+    padding: 8px;
+    min-width: 36px;
+    max-width: 36px;
+}
+
+QPushButton#DangerButton {
+    background-color: #2a1515;
+    border-color: #4a2020;
+    color: #fca5a5;
+}
+
+QPushButton#DangerButton:hover {
+    background-color: #3d1a1a;
+}
+
+QFrame#SectionDivider {
+    background-color: #262626;
+    max-height: 1px;
+    min-height: 1px;
+    border: none;
+}

@@ -1,3 +1,5 @@
+public/settings_prompt.json
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]

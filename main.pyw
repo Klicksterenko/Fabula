@@ -1,0 +1,39 @@
+"""Точка входа: запуск приложения Role Play Formatter."""
+
+import sys
+from pathlib import Path
+
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import QApplication
+
+from rpformatter.gui.window import RPFormatter
+from rpformatter.gui.theme import apply_dark_theme
+from rpformatter.core.models.app_preferences_store import AppPreferencesStore
+
+
+def resource_path(relative_path: str) -> Path:
+    """Возвращает абсолютный путь к ресурсу, работая и в dev, и в exe."""
+    if getattr(sys, 'frozen', False) and hasattr(sys, '_MEIPASS'):
+        base = Path(sys._MEIPASS)
+    else:
+        base = Path(__file__).parent
+    return base / relative_path
+
+
+if __name__ == "__main__":
+    app = QApplication(sys.argv)
+
+    # Пытаемся загрузить иконку из public (dev) или из корня (exe)
+    ico_path = resource_path("public/theater.ico")
+    if not ico_path.exists():
+        ico_path = resource_path("theater.ico")
+    if ico_path.exists():
+        app.setWindowIcon(QIcon(str(ico_path)))
+    else:
+        print(f"Иконка не найдена: {ico_path}")
+
+    prefs_store = AppPreferencesStore()
+    apply_dark_theme(app, prefs_store.preferences)
+    window = RPFormatter(prefs_store=prefs_store)
+    window.show()
+    sys.exit(app.exec())

@@ -1,0 +1,65 @@
+/* ==================== БАЗОВАЯ ТЁМНАЯ ТЕМА ==================== */
+
+* {
+    font-family: "Bahnschrift", "Segoe UI", "Arial", sans-serif;
+}
+
+QComboBox {
+    background-color: #1e1e1e;
+    color: #f5f5f5;
+    border: 1px solid #3a3a3a;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 16pt;
+}
+
+QComboBox:hover { border: 1px solid #3a3a3a; }
+QComboBox:focus {
+    border: 1px solid #3a3a3a;
+    background-color: #252525;
+}
+
+QComboBox::drop-down { border: none; width: 24px; }
+
+QComboBox QAbstractItemView {
+    background-color: #1e1e1e;
+    color: #f5f5f5;
+    border: 1px solid #3a3a3a;
+    border-radius: 6px;
+    selection-background-color: #2a2a2a;
+    selection-color: #ffffff;
+}
+
+QToolTip {
+    background-color: #1e1e1e;
+    color: #e5e7eb;
+    border: 1px solid #2c2c2c;
+    border-radius: 8px;
+    padding: 5px 7px;
+}
+
+QPushButton {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #000, stop:1 #222);
+    border: 1px solid #4a5568;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-weight: 500;
+}
+
+QPushButton:hover {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #050505, stop:1 #2a2a2a);
+}
+
+QPushButton:pressed {
+    background: #2b2b2b;
+    border-color: #3a3a3a;
+}
+
+QPushButton:disabled {
+    background-color: #1a232e;
+    color: #777777;
+}
+
+QCheckBox {
+    color: #e5e7eb;
+}

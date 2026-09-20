@@ -1,0 +1,17 @@
+/* Компенсация Bahnschrift: pt вместо мелких px */
+
+QWidget {
+    font-size: 16pt;
+}
+
+QComboBox {
+    font-size: 16pt;
+}
+
+QToolTip {
+    font-size: 14pt;
+}
+
+QTextEdit#rp_output {
+    font-size: 25pt;
+}

@@ -1,0 +1,10 @@
+QLabel#history_dialog_title {
+    font-size: 16px;
+    font-weight: 600;
+    color: #f5f5f5;
+}
+
+QLabel#history_dialog_subtitle {
+    font-size: 12px;
+    color: #9ca3af;
+}

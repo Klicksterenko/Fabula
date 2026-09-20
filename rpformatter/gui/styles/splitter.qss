@@ -1,0 +1,10 @@
+/* ==================== РАЗДЕЛИТЕЛЬ ==================== */
+
+QSplitter::handle {
+    background-color: #2c2c2c;
+    width: 6px;
+}
+
+QSplitter::handle:hover {
+    background-color: #3a3a3a;
+}
