@@ -23,11 +23,6 @@ QLabel#DialogTitle {
     padding: 0 0 4px 0;
 }
 
-QLabel#DialogSubtitle {
-    font-size: 14pt;
-    color: #9ca3af;
-}
-
 QLabel#SectionTitle {
     font-size: 16pt;
     font-weight: 600;
@@ -142,5 +137,159 @@ QFrame#SectionDivider {
     background-color: #262626;
     max-height: 1px;
     min-height: 1px;
+    border: none;
+}
+
+/* =========================================================
+   Табы (QTabWidget / QTabBar)
+   ========================================================= */
+
+QTabWidget::pane {
+    border: none;
+    border-radius: 0;
+    background-color: #0d0d0d;
+    top: -1px;
+}
+
+QTabBar {
+    background: transparent;
+}
+
+QTabBar::tab {
+    background-color: #141414;
+    color: #bfbfbf;
+    border: 1px solid #262626;
+    border-bottom: none;
+    border-top-left-radius: 6px;
+    border-top-right-radius: 6px;
+    padding: 8px 18px;
+    margin-right: 3px;
+    font-size: 14pt;
+}
+
+QTabBar::tab:hover:!selected {
+    background-color: #1a1a1a;
+    color: #e5e5e5;
+}
+
+QTabBar::tab:selected {
+    background-color: #1d1d1d;
+    color: #ffffff;
+    border-color: #333333;
+    font-weight: 600;
+}
+
+/* =========================================================
+   Таблица персонажей лорбука
+   ========================================================= */
+
+QTableWidget {
+    background-color: #0d0d0d;
+    alternate-background-color: #111111;
+    border: 1px solid #262626;
+    border-radius: 6px;
+    color: #e5e5e5;
+    gridline-color: transparent;
+    outline: none;
+    font-size: 14pt;
+    selection-background-color: #1f2937;
+    selection-color: #ffffff;
+}
+
+QTableWidget::item {
+    padding: 4px 10px;
+    border: none;
+}
+
+QTableWidget::item:selected {
+    background-color: #1f2937;
+    color: #ffffff;
+}
+
+QTableWidget::item:hover:!selected {
+    background-color: #161616;
+}
+
+/* Скрываем левый вертикальный хедер */
+QTableWidget QTableCornerButton::section {
+    background-color: #171717;
+    border: none;
+}
+
+QHeaderView {
+    background-color: #0d0d0d;
+    border: none;
+}
+
+QHeaderView::section {
+    background-color: #171717;
+    color: #cfcfcf;
+    border: none;
+    border-right: 1px solid #262626;
+    border-bottom: 1px solid #262626;
+    padding: 8px 10px;
+    font-size: 13pt;
+    font-weight: 600;
+}
+
+QHeaderView::section:last {
+    border-right: none;
+}
+
+QHeaderView::section:hover {
+    background-color: #1f1f1f;
+}
+
+/* =========================================================
+   Скроллбары внутри таблицы (для единообразия)
+   ========================================================= */
+
+QTableWidget QScrollBar:vertical {
+    background: transparent;
+    width: 10px;
+    margin: 0;
+}
+
+QTableWidget QScrollBar::handle:vertical {
+    background-color: #333333;
+    border-radius: 5px;
+    min-height: 24px;
+}
+
+QTableWidget QScrollBar::handle:vertical:hover {
+    background-color: #4a4a4a;
+}
+
+QTableWidget QScrollBar::add-line:vertical,
+QTableWidget QScrollBar::sub-line:vertical,
+QTableWidget QScrollBar::add-page:vertical,
+QTableWidget QScrollBar::sub-page:vertical {
+    background: transparent;
+    height: 0;
+    border: none;
+}
+
+QTableWidget QScrollBar:horizontal {
+    background: transparent;
+    height: 10px;
+    margin: 0;
+}
+
+QTableWidget QScrollBar::handle:horizontal {
+    background-color: #333333;
+    border-radius: 5px;
+    min-width: 24px;
+}
+
+QTableWidget QScrollBar::handle:horizontal:hover {
+    background-color: #4a4a4a;
+}
+
+QTableWidget QScrollBar::add-line:horizontal,
+QTableWidget QScrollBar::sub-line:horizontal,
+QTableWidget QScrollBar::add-page:horizontal,
+QTableWidget QScrollBar::sub-page:horizontal {
+    background: transparent;
+    width: 0;
     border: none;
 }

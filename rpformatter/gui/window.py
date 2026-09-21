@@ -59,7 +59,10 @@ class RPFormatterWindow(QMainWindow):
         self.current_prompt_key = last_setting if last_setting in self.setting_titles else self.setting_titles[0]
         self.warning_prompt = self.warning_prompts[self.current_prompt_key]
 
-        self.characters_store = CharactersStore(settings=app_settings)
+        self.characters_store = CharactersStore(
+            settings=app_settings,
+            lore_lookup=self._lookup_lore_for_store,
+        )
         self.tabs_store = TabDraftsStore(settings=app_settings, setting_id=self.current_prompt_key)
         self.tabs_store.migrate_legacy_draft(str(app_settings.value("draft_text", "") or ""))
         self.history_store = BuildHistoryStore()
@@ -150,6 +153,16 @@ class RPFormatterWindow(QMainWindow):
 
         self.output_editor.setFocus()
 
+    def _lookup_lore_for_store(self, prompt_key: str, character_name: str) -> dict | None:
+        """Провайдер для CharactersStore: возвращает метаданные персонажа из лорбука."""
+        entry = self._settings_store.find_entry_by_title(prompt_key)
+        if entry is None:
+            return None
+        lore = entry.find_character(character_name)
+        if lore is None:
+            return None
+        return lore.to_dict()
+
     def _on_world_state_received(self, meta_content: str) -> None:
         """Принимает строку вида 'Гров, Дорсет, поместье Мракс — 13:20, 02.06.1980'."""
         if not meta_content:
@@ -208,7 +221,7 @@ class RPFormatterWindow(QMainWindow):
         self.warning_prompts = store.warning_prompts_by_title()
 
     def _open_preferences(self) -> None:
-        dialog = AppPreferencesDialog(self._prefs_store, parent=self)
+        dialog = AppPreferencesDialog(self._prefs_store, parent=self, initial_prompt_key=self.current_prompt_key)
         dialog.preferences_saved.connect(self._on_preferences_saved)
         dialog.settings_saved.connect(self._reload_settings_from_disk)
         dialog.setting_activated.connect(self._on_setting_activated)
@@ -225,9 +238,18 @@ class RPFormatterWindow(QMainWindow):
     def _on_preferences_saved(self, prefs) -> None:
         self._apply_all_preferences(update_toolbar_defaults=True)
 
+    def _sync_all_player_characters(self) -> None:
+        for entry in self._settings_store.entries:
+            names = [c.full_name for c in entry.player_characters() if c.full_name]
+            if not names:
+                # Лорбук ещё не заполнен — не стираем существующие данные
+                continue
+            self.characters_store.sync_player_characters(entry.title, names)
+
     def _reload_settings_from_disk(self) -> None:
         self._settings_store.reload()
         self._apply_settings_store(self._settings_store)
+        self._sync_all_player_characters()
 
         if not self.setting_titles:
             QMessageBox.warning(

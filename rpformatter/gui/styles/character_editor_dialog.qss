@@ -116,3 +116,531 @@ QSplitter::handle {
 QSplitter::handle:horizontal {
     width: 6px;
 }
+
+/* =========================================================
+   Лейблы (включая QFormLayout-метки и все остальные QLabel)
+   ========================================================= */
+QLabel {
+    color: #e5e5e5;
+    background: transparent;
+}
+
+QLabel:disabled {
+    color: #7a7a7a;
+}
+
+/* =========================================================
+   QDateEdit / QTimeEdit / QDateTimeEdit / QSpinBox
+   ========================================================= */
+QDateEdit,
+QTimeEdit,
+QDateTimeEdit,
+QSpinBox,
+QDoubleSpinBox {
+    background-color: #111111;
+    border: 1px solid #2f2f2f;
+    border-radius: 6px;
+    padding: 6px 8px;
+    color: #f5f5f5;
+    min-height: 22px;
+    selection-background-color: #2b2b2b;
+    selection-color: #ffffff;
+}
+
+QDateEdit:hover,
+QTimeEdit:hover,
+QDateTimeEdit:hover,
+QSpinBox:hover,
+QDoubleSpinBox:hover {
+    border-color: #3a3a3a;
+}
+
+QDateEdit:focus,
+QTimeEdit:focus,
+QDateTimeEdit:focus,
+QSpinBox:focus,
+QDoubleSpinBox:focus {
+    border-color: #4a4a4a;
+}
+
+QDateEdit:disabled,
+QTimeEdit:disabled,
+QDateTimeEdit:disabled,
+QSpinBox:disabled,
+QDoubleSpinBox:disabled {
+    color: #7a7a7a;
+    background-color: #0d0d0d;
+    border-color: #232323;
+}
+
+/* Кнопка выпадающего календаря */
+QDateEdit::drop-down,
+QTimeEdit::drop-down,
+QDateTimeEdit::drop-down {
+    subcontrol-origin: padding;
+    subcontrol-position: center right;
+    width: 22px;
+    background: #171717;
+    border-left: 1px solid #2f2f2f;
+    border-top-right-radius: 6px;
+    border-bottom-right-radius: 6px;
+}
+
+QDateEdit::drop-down:hover,
+QTimeEdit::drop-down:hover,
+QDateTimeEdit::drop-down:hover {
+    background: #222222;
+}
+
+/* Стрелка ▼ (чистый CSS-треугольник, без картинок) */
+QDateEdit::down-arrow,
+QTimeEdit::down-arrow,
+QDateTimeEdit::down-arrow {
+    image: none;
+    width: 0;
+    height: 0;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-top: 5px solid #cfcfcf;
+    margin-right: 8px;
+}
+
+/* =========================================================
+   QCalendarWidget (полная стилизация)
+   ========================================================= */
+
+/* Контейнер календаря и все вложенные виджеты */
+QCalendarWidget {
+    background-color: #101010;
+    border: 1px solid #2f2f2f;
+    border-radius: 6px;
+}
+
+QCalendarWidget QWidget {
+    background-color: #101010;
+    color: #e5e5e5;
+}
+
+/* Навигационная панель (где "Январь 1800" и стрелки) */
+QCalendarWidget QWidget#qt_calendar_navigationbar {
+    background-color: #0d0d0d;
+    border-bottom: 1px solid #2f2f2f;
+}
+
+/* ====== САМА ТАБЛИЦА С ДНЯМИ ====== */
+QCalendarWidget QTableView {
+    background-color: #0d0d0d;
+    alternate-background-color: #0d0d0d;
+    color: #e5e5e5;
+    selection-background-color: #4a4a4a;
+    selection-color: #ffffff;
+    outline: none;
+    border: none;
+    gridline-color: #1a1a1a;
+}
+
+/* Отдельные ячейки дней */
+QCalendarWidget QTableView::item {
+    background-color: #0d0d0d;
+    color: #e5e5e5;
+    padding: 2px;
+}
+
+QCalendarWidget QTableView::item:selected {
+    background-color: #4a4a4a;
+    color: #ffffff;
+}
+
+QCalendarWidget QTableView::item:hover {
+    background-color: #222222;
+}
+
+QCalendarWidget QTableView::item:disabled {
+    color: #555555;
+}
+
+/* Строка с днями недели — это QHeaderView */
+QCalendarWidget QHeaderView::section {
+    background-color: #171717;
+    color: #cfcfcf;
+    border: none;
+    border-bottom: 1px solid #2f2f2f;
+    padding: 4px 0;
+    font-weight: 500;
+}
+
+QCalendarWidget QHeaderView::section:horizontal {
+    background-color: #171717;
+}
+
+QCalendarWidget QHeaderView::section:vertical {
+    background-color: #171717;
+}
+
+/* ====== КНОПКИ НАВИГАЦИИ ====== */
+QCalendarWidget QToolButton {
+    background-color: transparent;
+    color: #e5e5e5;
+    border: none;
+    border-radius: 4px;
+    padding: 3px 8px;
+}
+
+QCalendarWidget QToolButton:hover {
+    background-color: #222222;
+}
+
+QCalendarWidget QToolButton:pressed {
+    background-color: #171717;
+}
+
+QCalendarWidget QToolButton::menu-indicator {
+    image: none;
+    width: 0;
+}
+
+/* Стрелки "предыдущий/следующий месяц" */
+QCalendarWidget QToolButton#qt_calendar_prevmonth,
+QCalendarWidget QToolButton#qt_calendar_nextmonth {
+    background-color: transparent;
+}
+
+QCalendarWidget QToolButton#qt_calendar_prevmonth:hover,
+QCalendarWidget QToolButton#qt_calendar_nextmonth:hover {
+    background-color: #222222;
+}
+
+/* ====== МЕНЮ ВЫБОРА МЕСЯЦА/ГОДА ====== */
+QCalendarWidget QMenu {
+    background-color: #171717;
+    color: #e5e5e5;
+    border: 1px solid #2f2f2f;
+}
+
+QCalendarWidget QMenu::item:selected {
+    background-color: #2b2b2b;
+    color: #ffffff;
+}
+
+/* ====== СПИНБОКС ГОДА ====== */
+QCalendarWidget QSpinBox {
+    background-color: #111111;
+    color: #e5e5e5;
+    border: 1px solid #2f2f2f;
+    border-radius: 4px;
+    padding: 2px 6px;
+    selection-background-color: #2b2b2b;
+    selection-color: #ffffff;
+}
+
+QCalendarWidget QSpinBox::up-button,
+QCalendarWidget QSpinBox::down-button {
+    background-color: #171717;
+    border-left: 1px solid #2f2f2f;
+    width: 14px;
+}
+
+QCalendarWidget QSpinBox::up-button:hover,
+QCalendarWidget QSpinBox::down-button:hover {
+    background-color: #222222;
+}
+
+QCalendarWidget QSpinBox::up-arrow {
+    image: none;
+    width: 0;
+    height: 0;
+    border-left: 3px solid transparent;
+    border-right: 3px solid transparent;
+    border-bottom: 4px solid #cfcfcf;
+}
+
+QCalendarWidget QSpinBox::down-arrow {
+    image: none;
+    width: 0;
+    height: 0;
+    border-left: 3px solid transparent;
+    border-right: 3px solid transparent;
+    border-top: 4px solid #cfcfcf;
+}
+
+/* =========================================================
+   QComboBox (перекрываем font-size из base.qss)
+   ========================================================= */
+QComboBox {
+    background-color: #111111;
+    color: #f5f5f5;
+    border: 1px solid #2f2f2f;
+    border-radius: 6px;
+    padding: 6px 10px;
+    min-height: 22px;
+    font-size: 11pt; /* важно: отменяем 16pt из base.qss */
+}
+
+QComboBox:hover {
+    border-color: #3a3a3a;
+}
+
+QComboBox:focus {
+    border-color: #4a4a4a;
+    background-color: #151515;
+}
+
+QComboBox:disabled {
+    color: #7a7a7a;
+    background-color: #0d0d0d;
+    border-color: #232323;
+}
+
+QComboBox::drop-down {
+    subcontrol-origin: padding;
+    subcontrol-position: center right;
+    width: 22px;
+    background: #171717;
+    border-left: 1px solid #2f2f2f;
+    border-top-right-radius: 6px;
+    border-bottom-right-radius: 6px;
+}
+
+QComboBox::drop-down:hover {
+    background: #222222;
+}
+
+QComboBox::down-arrow {
+    image: none;
+    width: 0;
+    height: 0;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-top: 5px solid #cfcfcf;
+    margin-right: 8px;
+}
+
+QComboBox QAbstractItemView {
+    background-color: #171717;
+    color: #f5f5f5;
+    border: 1px solid #2f2f2f;
+    border-radius: 6px;
+    selection-background-color: #2b2b2b;
+    selection-color: #ffffff;
+    outline: none;
+    padding: 4px;
+}
+
+/* =========================================================
+   QCheckBox
+   ========================================================= */
+QCheckBox {
+    color: #e5e5e5;
+    background: transparent;
+    spacing: 8px;
+}
+
+QCheckBox:disabled {
+    color: #7a7a7a;
+}
+
+QCheckBox::indicator {
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    border: 1px solid #3a3a3a;
+    background-color: #111111;
+}
+
+QCheckBox::indicator:hover {
+    border-color: #4a4a4a;
+    background-color: #171717;
+}
+
+QCheckBox::indicator:checked {
+    background-color: #4a4a4a;
+    border-color: #5a5a5a;
+    /* SVG-галочка в data-URI: работает в Qt 5.15+ и Qt 6 */
+    image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' d='M3.5 8.5l3 3 6-6.5'/></svg>");
+}
+
+QCheckBox::indicator:checked:hover {
+    background-color: #5a5a5a;
+    border-color: #6a6a6a;
+}
+
+QCheckBox::indicator:disabled {
+    border-color: #232323;
+    background-color: #0d0d0d;
+}
+
+/* =========================================================
+   QPlainTextEdit
+   ========================================================= */
+QPlainTextEdit {
+    background-color: #111111;
+    border: 1px solid #2f2f2f;
+    border-radius: 6px;
+    padding: 7px 8px;
+    color: #f5f5f5;
+    selection-background-color: #2b2b2b;
+    selection-color: #ffffff;
+}
+
+QPlainTextEdit:focus {
+    border: 1px solid #4a4a4a;
+}
+
+QPlainTextEdit:disabled {
+    background-color: #0d0d0d;
+    color: #7a7a7a;
+}
+
+/* =========================================================
+   Компактная типографика диалога
+   ========================================================= */
+
+QDialog {
+    font-size: 10pt;
+}
+
+/* Заголовок окна */
+QLabel#DialogTitle {
+    font-size: 15pt;
+    font-weight: 600;
+    color: #ffffff;
+    letter-spacing: 0.4px;
+    padding: 2px 0 4px 0;
+}
+
+/* Акцентная линия под заголовком */
+QFrame#TitleAccent {
+    background-color: #2b2b2b;
+    border: none;
+    margin: 0;
+}
+
+/* Подписи над полями — капс, приглушённые */
+QLabel#FieldLabel {
+    font-size: 8.5pt;
+    font-weight: 600;
+    color: #8a8a8a;
+    letter-spacing: 1.2px;
+    padding-left: 2px;
+    padding-bottom: 2px;
+    background: transparent;
+}
+
+/* Заголовок секции "Заметки" */
+QLabel#SectionTitle {
+    font-size: 11pt;
+    font-weight: 600;
+    color: #e5e5e5;
+    letter-spacing: 0.3px;
+    padding-bottom: 2px;
+    background: transparent;
+}
+
+/* =========================================================
+   Компактные поля
+   ========================================================= */
+
+QLineEdit,
+QPlainTextEdit,
+QDateEdit,
+QComboBox {
+    font-size: 10pt;
+    min-height: 22px;
+    padding: 6px 10px;
+    background-color: #0f0f0f;
+    border: 1px solid #262626;
+    border-radius: 6px;
+    color: #f0f0f0;
+}
+
+QLineEdit:hover,
+QPlainTextEdit:hover,
+QDateEdit:hover,
+QComboBox:hover {
+    border-color: #343434;
+    background-color: #121212;
+}
+
+QLineEdit:focus,
+QPlainTextEdit:focus,
+QDateEdit:focus,
+QComboBox:focus {
+    border-color: #5a5a5a;
+    background-color: #131313;
+}
+
+/* Placeholder — приглушённый, не выбивается */
+QLineEdit::placeholder,
+QPlainTextEdit::placeholder {
+    color: #5a5a5a;
+}
+
+/* Отключаем 16pt из base.qss для этого диалога */
+QComboBox {
+    font-size: 10pt;
+}
+
+/* =========================================================
+   QCheckBox — компактнее и аккуратнее
+   ========================================================= */
+
+QCheckBox {
+    color: #d8d8d8;
+    font-size: 10pt;
+    spacing: 10px;
+    padding: 4px 0;
+    background: transparent;
+}
+
+QCheckBox::indicator {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    border: 1px solid #3a3a3a;
+    background-color: #0f0f0f;
+}
+
+QCheckBox::indicator:hover {
+    border-color: #555555;
+    background-color: #161616;
+}
+
+QCheckBox::indicator:checked {
+    background-color: #3a3a3a;
+    border-color: #5a5a5a;
+    image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' d='M3.5 8.5l3 3 6-6.5'/></svg>");
+}
+
+/* =========================================================
+   Кнопки внизу — чуть компактнее
+   ========================================================= */
+
+QPushButton {
+    font-size: 10pt;
+    padding: 7px 18px;
+    min-height: 20px;
+}
+
+QPushButton#PrimaryButton {
+    background-color: #2b2b2b;
+    border: 1px solid #454545;
+    color: #ffffff;
+    font-weight: 600;
+}
+
+QPushButton#PrimaryButton:hover {
+    background-color: #363636;
+    border-color: #555555;
+}
+
+QPushButton#SecondaryButton {
+    background-color: transparent;
+    border: 1px solid #2a2a2a;
+    color: #b8b8b8;
+}
+
+QPushButton#SecondaryButton:hover {
+    background-color: #171717;
+    border-color: #3a3a3a;
+    color: #e5e5e5;
+}

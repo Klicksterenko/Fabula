@@ -72,9 +72,8 @@ class DeepSeekWebContainer(QWidget):
     def _on_page_loaded(self, ok: bool):
         if not ok:
             return
-        self._install_python_bridge_handler()  # 1. сначала мост
-        self._inject_scripts(True)  # 2. потом meta_parser.js и остальные
-        self.open_devtools()
+        self._install_python_bridge_handler()
+        self._inject_scripts(True)
 
     def _inject_scripts(self, ok: bool):
         if not ok:

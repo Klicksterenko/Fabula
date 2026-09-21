@@ -318,11 +318,6 @@
                 div[role="button"].ds-button--iconLabelPrimary:has(svg path[d^="M9.73047"]) {
                     display: none !important;
                 }
-
-                /* Размышление */
-                ._74c0879 {
-                    display: none;
-                }
             `;
     document.head.appendChild(darkStyle);
 
@@ -384,7 +379,7 @@
             mutation.addedNodes.forEach(node => {
                 if (node.nodeType === 1) {
                     fixTextarea(node);
-                    hideUnwantedButtons(node); // Добавляем вызов для новых элементов
+                    hideUnwantedButtons(node);
 
                     node.querySelectorAll('textarea, [role="textbox"], .ds-textarea, .ds-input')
                         .forEach(fixTextarea);

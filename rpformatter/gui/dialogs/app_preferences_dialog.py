@@ -44,6 +44,7 @@ class AppPreferencesDialog(QDialog):
     def __init__(
         self,
         store: AppPreferencesStore,
+        initial_prompt_key: str,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -57,11 +58,13 @@ class AppPreferencesDialog(QDialog):
         screen = self.screen() or QApplication.primaryScreen()
         if screen is not None:
             geo = screen.availableGeometry()
-            w = max(self.minimumWidth(), int(geo.width() * 0.6))
-            h = max(self.minimumHeight(), int(geo.height() * 0.8))
+            w = max(self.minimumWidth(), geo.width())
+            h = max(self.minimumHeight(), geo.height())
             self.resize(w, h)
         else:
             self.resize(1200, 720)
+
+        self._initial_prompt_key = initial_prompt_key
 
         self._store = store
         self._working = deepcopy(store.preferences)
@@ -80,10 +83,7 @@ class AppPreferencesDialog(QDialog):
         header.setSpacing(4)
         title = QLabel("Настройки")
         title.setObjectName("DialogTitle")
-        subtitle = QLabel("Внешний вид, звук, редактор, DeepSeek и RP-сеттинги")
-        subtitle.setObjectName("DialogSubtitle")
         header.addWidget(title)
-        header.addWidget(subtitle)
         root.addLayout(header)
 
         self._tabs = QTabWidget()
@@ -108,7 +108,7 @@ class AppPreferencesDialog(QDialog):
         self._shortcuts_tab = self._make_scroll_tab(self._build_shortcuts_tab())
         self._tabs.addTab(self._shortcuts_tab, "Горячие клавиши")
 
-        self._settings_widget = SettingsManagerWidget(embedded=True)
+        self._settings_widget = SettingsManagerWidget(embedded=True, initial_prompt_key=self._initial_prompt_key)
         self._settings_widget.saved.connect(self.settings_saved.emit)
         self._settings_widget.current_setting_changed.connect(self.setting_activated.emit)
         self._tabs.addTab(self._settings_widget, "Сеттинги")

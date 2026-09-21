@@ -87,8 +87,6 @@ class OutputEditor(QWidget):
         self._app_prefs = prefs.clamp()
         self.tab_manager.apply_preferences(self._app_prefs)
         if update_toolbar_defaults:
-            if self.rules_checkbox:
-                self.rules_checkbox.setChecked(self._app_prefs.default_rules_checked)
             if self.warning_checkbox:
                 self.warning_checkbox.setChecked(self._app_prefs.default_warning_checked)
 
@@ -368,7 +366,6 @@ class OutputEditor(QWidget):
 
         final = formatting.apply_typography(
             raw_text=raw,
-            rules_enabled=self.rules_checkbox.isChecked(),
             warning_enabled=self.warning_checkbox.isChecked(),
             warning_prompt=self.warning_prompt,
             typography_enabled=self._app_prefs.typography_on_build,

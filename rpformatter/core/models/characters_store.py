@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Callable, Optional
 
 from PySide6.QtCore import QSettings, Signal, QObject
 
@@ -8,7 +9,8 @@ from rpformatter.core.settings_store import load_json_dict
 from rpformatter.core.world_time import (
     parse_birthday,
     parse_iso_date,
-    split_character_name, age_on,
+    split_character_name,
+    age_on,
 )
 
 
@@ -20,13 +22,19 @@ class CharactersSnapshot:
     current_character: str
 
 
+# Тип провайдера: (prompt_key, character_name) -> dict | None
+LoreLookup = Callable[[str, str], Optional[dict]]
+
+
 class CharactersStore(QObject):
     """
     Persistent store for:
-    - characters_map: prompt_key -> list[str] (ordered)
+    - characters_map: prompt_key -> list[str] (ТОЛЬКО управляемые персонажи)
     - current_character_map: prompt_key -> str
-    - character_details_map: prompt_key -> {character_name: details}
+    - character_details_map: prompt_key -> {character_name: обвес (одежда)}
     - world_state_map: prompt_key -> {iso_date, location, datetime_raw}
+
+    Метаданные (имя, дата рождения, пол) читаются из лорбука через lore_lookup.
     """
 
     ORG = "RPFormatter"
@@ -34,11 +42,18 @@ class CharactersStore(QObject):
 
     character_details_updated = Signal(str, str)
     world_state_updated = Signal(str)
+    # Эмитится, когда список управляемых персонажей изменился извне (лорбук)
+    characters_list_updated = Signal(str)
 
-    def __init__(self, settings: QSettings | None = None):
+    def __init__(
+        self,
+        settings: QSettings | None = None,
+        lore_lookup: LoreLookup | None = None,
+    ):
         super().__init__()
 
         self._settings = settings or QSettings(self.ORG, self.APP)
+        self._lore_lookup: LoreLookup | None = lore_lookup
 
         self.characters_map: dict[str, list[str]] = load_json_dict(
             self._settings, "characters_map"
@@ -53,6 +68,8 @@ class CharactersStore(QObject):
             self._settings, "world_state_map"
         )
 
+    # --- ВНУТРЕННЕЕ ---
+
     def _ensure_prompt(self, prompt_key: str) -> None:
         if prompt_key not in self.characters_map:
             self.characters_map[prompt_key] = []
@@ -66,6 +83,16 @@ class CharactersStore(QObject):
         if prompt_key not in self.world_state_map:
             self.world_state_map[prompt_key] = {}
 
+    def _lookup_lore(self, prompt_key: str, character_name: str) -> dict | None:
+        if self._lore_lookup is None:
+            return None
+        try:
+            return self._lore_lookup(prompt_key, character_name)
+        except Exception:
+            return None
+
+    # --- СНАПШОТ ---
+
     def get_snapshot(self, prompt_key: str) -> CharactersSnapshot:
         self._ensure_prompt(prompt_key)
         return CharactersSnapshot(
@@ -73,43 +100,82 @@ class CharactersStore(QObject):
             current_character=str(self.current_character_map.get(prompt_key, "")),
         )
 
+    # --- ДЕТАЛИ ПЕРСОНАЖА ---
+
     def get_character_details(self, prompt_key: str, character_name: str) -> dict:
-        """Возвращает нормализованные детали персонажа."""
+        """Возвращает нормализованные детали.
+        Метаданные берутся из лорбука (если доступен), обвес — из локального map.
+        """
         self._ensure_prompt(prompt_key)
         raw = self.character_details_map[prompt_key].get(character_name, {})
-        return self._normalize_details(character_name, raw)
+        lore = self._lookup_lore(prompt_key, character_name)
+        return self._normalize_details(character_name, raw, lore)
 
     @staticmethod
-    def _normalize_details(character_name: str, details: dict | None) -> dict:
+    def _normalize_details(
+        character_name: str,
+        details: dict | None,
+        lore: dict | None = None,
+    ) -> dict:
         data = dict(details or {})
-        first = str(data.get("first_name", "") or "").strip()
-        last = str(data.get("last_name", "") or "").strip()
+        lore = dict(lore or {})
+
+        # --- Имена: приоритет у лорбука, потом details, потом парсинг из полного имени ---
+        first = str(lore.get("first_name", "") or data.get("first_name", "") or "").strip()
+        last = str(lore.get("last_name", "") or data.get("last_name", "") or "").strip()
         if not first and not last:
             first, last = split_character_name(character_name)
 
-        gender = str(data.get("gender", "") or "").strip()
+        # --- Дата рождения: приоритет у лорбука ---
+        birth_date = str(lore.get("birth_date", "") or data.get("birth_date", "") or "").strip()
+
+        # --- Пол: приоритет у лорбука ---
+        gender = str(lore.get("gender", "") or data.get("gender", "") or "").strip()
         if gender not in {"male", "female", "other"}:
             gender = ""
+
+        gender_custom = str(data.get("gender_custom", "") or "").strip()
+        # Если из лорбука пришёл "other", а custom-строки нет — берём из details (на случай старых данных)
+        if gender == "other" and not gender_custom:
+            gender_custom = str(lore.get("gender_custom", "") or "").strip()
+
+        # --- Заметки: только из лорбука ---
+        notes = str(lore.get("notes", "") or "").strip()
 
         return {
             "first_name": first,
             "last_name": last,
-            "birth_date": str(data.get("birth_date", "") or "").strip(),
+            "birth_date": birth_date,
             "gender": gender,
-            "gender_custom": str(data.get("gender_custom", "") or "").strip(),
+            "gender_custom": gender_custom,
+            "notes": notes,
+            "is_player_character": bool(lore.get("is_player_character", True)),
             "clothing_items": data.get("clothing_items", []) or [],
             "clothing_presets": data.get("clothing_presets", {}) or [],
             "current_outfit": data.get("current_outfit", []) or [],
         }
 
-    def update_character_details(self, prompt_key: str, character_name: str, details: dict) -> None:
-        """Полностью заменяет детали персонажа."""
+    def update_character_details(
+        self,
+        prompt_key: str,
+        character_name: str,
+        details: dict,
+    ) -> None:
+        """Сохраняет обвес. Метаданные (имя/дата/пол) в map не пишутся —
+        они читаются из лорбука. Всё, что пришло лишнего, отбрасываем."""
         self._ensure_prompt(prompt_key)
-        self.character_details_map[prompt_key][character_name] = self._normalize_details(
-            character_name, details
-        )
+
+        clean = {
+            "clothing_items": details.get("clothing_items", []) or [],
+            "clothing_presets": details.get("clothing_presets", {}) or [],
+            "current_outfit": details.get("current_outfit", []) or [],
+        }
+        self.character_details_map[prompt_key][character_name] = clean
+
         self.save()
         self.character_details_updated.emit(prompt_key, character_name)
+
+    # --- WORLD STATE ---
 
     def get_world_state(self, prompt_key: str) -> dict:
         self._ensure_prompt(prompt_key)
@@ -128,7 +194,6 @@ class CharactersStore(QObject):
         location: str = "",
         datetime_raw: str = "",
     ) -> bool:
-        """Сохраняет дату/место из последнего ответа DeepSeek. Возвращает True, если изменилось."""
         self._ensure_prompt(prompt_key)
         current = self.get_world_state(prompt_key)
         next_state = {
@@ -142,6 +207,8 @@ class CharactersStore(QObject):
         self.save()
         self.world_state_updated.emit(prompt_key)
         return True
+
+    # --- ЯРЛЫКИ / ВОЗРАСТ ---
 
     @staticmethod
     def gender_label(details: dict) -> str:
@@ -161,19 +228,50 @@ class CharactersStore(QObject):
         details = self.get_character_details(prompt_key, character_name)
         birth = parse_birthday(details.get("birth_date", ""))
         world = parse_iso_date(self.get_world_state(prompt_key).get("iso_date", ""))
-        if birth is None:
+        if birth is None or world is None:
             return None
-        if world is None:
-            return None
-        years = age_on(birth, world)
-        return years
+        return age_on(birth, world)
+
+    # --- СПИСОК ПК ---
 
     def set_current_character(self, prompt_key: str, name: str) -> None:
         self._ensure_prompt(prompt_key)
         self.current_character_map[prompt_key] = name or ""
         self.save()
 
+    def sync_player_characters(self, prompt_key: str, names: list[str]) -> None:
+        """Устанавливает список управляемых персонажей из лорбука.
+        Обвес в character_details_map сохраняется даже для тех, кого убрали из списка,
+        чтобы при возврате флага 'Управляемый' вернуть одежду.
+        """
+        self._ensure_prompt(prompt_key)
+
+        cleaned = [n.strip() for n in names if n and n.strip()]
+        # Уникальность с сохранением порядка
+        seen = set()
+        unique: list[str] = []
+        for n in cleaned:
+            if n not in seen:
+                seen.add(n)
+                unique.append(n)
+
+        old_list = list(self.characters_map.get(prompt_key, []))
+        if old_list == unique:
+            return
+
+        self.characters_map[prompt_key] = unique
+
+        current = self.current_character_map.get(prompt_key)
+        if current not in unique:
+            self.current_character_map[prompt_key] = unique[0] if unique else ""
+
+        self.save()
+        self.characters_list_updated.emit(prompt_key)
+
+    # --- СТАРЫЕ МЕТОДЫ (совместимость) ---
+
     def add_character(self, prompt_key: str, name: str) -> None:
+        """Больше не используется UI, но оставим для совместимости."""
         self._ensure_prompt(prompt_key)
         name = (name or "").strip()
         if not name or name in self.characters_map[prompt_key]:
@@ -181,6 +279,7 @@ class CharactersStore(QObject):
         self.characters_map[prompt_key].append(name)
         self.current_character_map[prompt_key] = name
         self.save()
+        self.characters_list_updated.emit(prompt_key)
 
     def rename_character(self, prompt_key: str, old_name: str, new_name: str) -> None:
         self._ensure_prompt(prompt_key)
@@ -203,6 +302,7 @@ class CharactersStore(QObject):
             self.current_character_map[prompt_key] = new_name
 
         self.save()
+        self.characters_list_updated.emit(prompt_key)
 
     def reorder_characters(self, prompt_key: str, ordered_names: list[str]) -> None:
         if prompt_key not in self.characters_map:
@@ -226,9 +326,9 @@ class CharactersStore(QObject):
 
         self.character_details_map[prompt_key].pop(name, None)
         self.save()
+        self.characters_list_updated.emit(prompt_key)
 
     def rename_prompt_key(self, old_key: str, new_key: str) -> None:
-        """Переносит персонажей при переименовании сеттинга."""
         old_key = (old_key or "").strip()
         new_key = (new_key or "").strip()
         if not old_key or not new_key or old_key == new_key:
@@ -257,6 +357,8 @@ class CharactersStore(QObject):
             self.current_character_map[prompt_key] = ""
         self.save()
         return self.current_character_map[prompt_key]
+
+    # --- СОХРАНЕНИЕ ---
 
     def save(self) -> None:
         import json

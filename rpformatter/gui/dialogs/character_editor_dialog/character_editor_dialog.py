@@ -4,21 +4,16 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
-    QFormLayout,
     QInputDialog,
-    QLabel,
-    QLineEdit,
     QListWidgetItem,
     QMessageBox,
     QSplitter,
     QTabWidget,
     QVBoxLayout,
     QWidget,
-    QDateEdit,
 )
 
 from rpformatter.core.models.characters_store import CharactersStore
-from rpformatter.core.world_time import compose_character_name, parse_birthday
 from rpformatter.gui.theme import CHARACTER_EDITOR_DIALOG_QSS
 
 from .item_editor_dialog import ItemEditorDialog
@@ -59,10 +54,7 @@ class CharacterEditorDialog(QDialog):
         self.tabs.setDocumentMode(False)
         main_layout.addWidget(self.tabs)
 
-        # TAB 1: Основная информация
-        self._setup_info_tab()
-
-        # TAB 2: Одежда и пресеты
+        # TAB 1: Одежда и пресеты
         self._setup_clothing_tab()
 
         # Кнопки Save / Cancel
@@ -81,43 +73,6 @@ class CharacterEditorDialog(QDialog):
             cancel_button.setText("Отмена")
             cancel_button.setObjectName("SecondaryButton")
         main_layout.addWidget(self.buttons)
-
-    def _setup_info_tab(self):
-        info_tab = QWidget()
-        info_tab.setStyleSheet(CHARACTER_EDITOR_DIALOG_QSS)
-        root_layout = QVBoxLayout(info_tab)
-        root_layout.setContentsMargins(28, 24, 28, 24)
-        root_layout.setSpacing(14)
-
-        section_title = QLabel("Основные сведения")
-        section_title.setObjectName("SectionTitle")
-        root_layout.addWidget(section_title)
-
-        info_layout = QFormLayout()
-        info_layout.setSpacing(18)
-        info_layout.setHorizontalSpacing(24)
-        info_layout.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)
-
-        # Имя персонажа полностью удалено (теперь только отдельные поля)
-        self.first_name_edit = QLineEdit()
-        info_layout.addRow("Имя:", self.first_name_edit)
-
-        self.last_name_edit = QLineEdit()
-        info_layout.addRow("Фамилия:", self.last_name_edit)
-
-        self.birth_date_edit = QDateEdit()
-        self.birth_date_edit.setObjectName("birth_date_edit")
-        self.birth_date_edit.setCalendarPopup(True)
-        self.birth_date_edit.setDisplayFormat("yyyy-MM-dd")
-        info_layout.addRow("Дата рождения:", self.birth_date_edit)
-
-        self.gender_combo = QLineEdit()
-        self.gender_combo.setPlaceholderText("Мужской / Женский / указать другой")
-        info_layout.addRow("Пол:", self.gender_combo)
-
-        root_layout.addLayout(info_layout)
-        root_layout.addStretch(1)
-        self.tabs.addTab(info_tab, "Основная информация")
 
     def _setup_clothing_tab(self):
         clothing_tab = QWidget()
@@ -186,12 +141,6 @@ class CharacterEditorDialog(QDialog):
         self.wardrobe_panel.set_items(self._current_details["clothing_items"])
         self.presets_panel.set_presets(self._current_details["clothing_presets"])
         self.outfit_panel.set_outfit(self._current_details["current_outfit"])
-
-        # Заполняем поля редактора
-        self.first_name_edit.setText(details.get("first_name", ""))
-        self.last_name_edit.setText(details.get("last_name", ""))
-        self.birth_date_edit.setDate(parse_birthday(details.get("birth_date", "")) or self.birth_date_edit.date())
-        self.gender_combo.setText(CharactersStore.gender_label(details))
 
     def _add_clothing_item(self):
         dlg = ItemEditorDialog(parent=self)
@@ -372,43 +321,11 @@ class CharacterEditorDialog(QDialog):
             self.outfit_panel.set_outfit(self._current_details["current_outfit"])
 
     def _save_and_close(self):
-        new_name = compose_character_name(
-            self.first_name_edit.text().strip(),
-            self.last_name_edit.text().strip(),
-        )
-        if not new_name:
-            QMessageBox.warning(self, "Ошибка", "Имя персонажа не может быть пустым.")
-            return
-
-        if new_name != self._original_name:
-            snapshot = self._store.get_snapshot(self._prompt_key)
-            if new_name in snapshot.characters:
-                QMessageBox.warning(self, "Ошибка", "Персонаж с таким именем уже существует.")
-                return
-            self._store.rename_character(self._prompt_key, self._original_name, new_name)
-            self._current_name = new_name
-
         details = {
-            "first_name": self.first_name_edit.text().strip(),
-            "last_name": self.last_name_edit.text().strip(),
-            "birth_date": self.birth_date_edit.date().toString("yyyy-MM-dd"),
-            "gender": "",
-            "gender_custom": "",
             "clothing_items": self._current_details["clothing_items"],
             "clothing_presets": self._current_details["clothing_presets"],
             "current_outfit": self._current_details.get("current_outfit", []),
         }
-
-        gender_text = self.gender_combo.text().strip()
-        if gender_text.lower() in ("мужской", "мужчина"):
-            details["gender"] = "male"
-        elif gender_text.lower() in ("женский", "женщина"):
-            details["gender"] = "female"
-        elif gender_text.lower() in ("указать другой", "другой", "другое"):
-            details["gender"] = "other"
-            details["gender_custom"] = gender_text
-        else:
-            details["gender"] = ""
 
         self._store.update_character_details(self._prompt_key, self._current_name, details)
         self.accept()

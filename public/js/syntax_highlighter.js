@@ -6,7 +6,6 @@
         character: { color: '#a78bfa', fontWeight: 'bold' },
         action:    { color: '#c084fc' },
         ooc:       { color: '#94a3b8' },
-        meta:      { color: '#e2e2f0' },
         emotion:   { color: '#b4a4e0' },
         warning:   { color: '#facc15' }
     };
@@ -75,43 +74,6 @@
                 line-height: inherit !important;
             }
 
-            /* ===== КОСМИЧЕСКИЙ МЕТА‑БЛОК ===== */
-            .rp-meta {
-                display: inline-block !important;
-                background: #080808 !important;
-                backdrop-filter: blur(12px) !important;
-                border: 1px solid rgba(180, 180, 220, 0.1) !important;
-                border-radius: 8px;
-                padding: 2px 16px 2px 8px !important;
-                font-family: 'SF Mono', 'Monaco', 'Cascadia Code', 'Roboto Mono', monospace !important;
-                font-size: 0.9em !important;
-                line-height: 1.6 !important;
-                color: #eaeaf5 !important;
-                box-shadow:
-                    inset 0 1px 2px rgba(255, 255, 255, 0.08),
-                    0 4px 12px rgba(0, 0, 0, 0.4),
-                    0 0 12px rgba(160, 160, 220, 0.15) !important;
-                letter-spacing: 0.3px !important;
-                text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6) !important;
-                white-space: normal !important;
-                word-break: break-word !important;
-                transition: all 0.25s ease !important;
-                position: relative !important;
-                isolation: isolate !important;
-            }
-
-            /* Анимированная звёздная пыль */
-            .rp-meta::before {
-                content: '' !important;
-                position: absolute !important;
-                inset: 0 !important;
-                border-radius: inherit !important;
-                pointer-events: none !important;
-                opacity: 0.7 !important;
-                animation: cosmicDrift 12s infinite linear !important;
-                z-index: -1 !important;
-            }
-
             @keyframes cosmicDrift {
                 0% { transform: translate(0, 0) scale(1); opacity: 0.5; }
                 50% { transform: translate(3px, -2px) scale(1.02); opacity: 0.8; }
@@ -158,7 +120,6 @@
     const PATTERNS = [
         { regex: /\[\s*Warning\s*:[^\]]*\]/gi, format: 'warning' },
         { regex: /\[\s*OOC\b[^\]]*\]/gi, format: 'ooc' },
-        { regex: /\[[^\]\n]{1,256}\]/g, format: 'meta' },
         { regex: /(^|\n)\s*[A-Za-zА-ЯЁа-яё][A-Za-zА-ЯЁа-яё0-9 _-]{0,48}\s*:(?=\s)/gm, format: 'character' },
         { regex: /(^|\n)\s*[A-Za-zА-ЯЁа-яё][^:\n]{0,48}\([^)]{1,48}\)\s*:(?=\s)/gm, format: 'character' },
         { regex: /\([^)\n]{1,128}\)\s*:/g, format: 'emotion' },
@@ -278,7 +239,7 @@
             NodeFilter.SHOW_TEXT,
             {
                 acceptNode: (node) => {
-                    if (node.parentElement?.closest?.('.rp-character, .rp-action, .rp-meta, .rp-emotion, .rp-warning, .rp-quote')) {
+                    if (node.parentElement?.closest?.('.rp-character, .rp-action, .rp-emotion, .rp-warning, .rp-quote')) {
                         return NodeFilter.FILTER_REJECT;
                     }
                     return NodeFilter.FILTER_ACCEPT;
