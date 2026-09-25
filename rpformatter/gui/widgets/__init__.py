@@ -1,4 +1,0 @@
-"""
-Reusable GUI widgets.
-"""
-

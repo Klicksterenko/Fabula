@@ -6,9 +6,9 @@ from pathlib import Path
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
-from rpformatter.gui.window import RPFormatter
-from rpformatter.gui.theme import apply_dark_theme
-from rpformatter.core.models.app_preferences_store import AppPreferencesStore
+from rpformatter.app.window import RPFormatter
+from rpformatter.app.theme import apply_dark_theme
+from rpformatter.core.stores.app_preferences_store import AppPreferencesStore
 
 
 def resource_path(relative_path: str) -> Path:
