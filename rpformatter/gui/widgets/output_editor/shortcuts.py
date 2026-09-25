@@ -188,7 +188,7 @@ class ShortcutCenter:
 
                 shortcut = QShortcut(QKeySequence(seq), owner)
                 shortcut.setContext(shortcut_context)
-                shortcut.activated.connect(callback)
+                shortcut.activated.connect(lambda *_, cb=callback: cb())
                 self._shortcuts.append(shortcut)
                 group_shortcuts.append(shortcut)
 

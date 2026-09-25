@@ -241,6 +241,8 @@
 
     // ---------- ОСНОВНАЯ ФУНКЦИЯ ОБРАБОТКИ СООБЩЕНИЯ ----------
     function processMessage(container) {
+        if (container.closest('._74c0879, .ds-think-content')) return;
+
         let thinkingBlock = null;
         if (container.matches('.ds-markdown-paragraph, .fbb737a4')) {
             thinkingBlock = container.previousElementSibling;
@@ -311,6 +313,7 @@
     function processAllMessages() {
         const containers = document.querySelectorAll('.ds-markdown-paragraph, .fbb737a4');
         containers.forEach(container => {
+            if (container.closest('._74c0879, .ds-think-content')) return;
             if (!container.classList.contains('rp-processed-meta')) {
                 processMessage(container);
             }
@@ -319,17 +322,26 @@
 
     const observer = new MutationObserver((mutations) => {
         for (const mut of mutations) {
-            if (mut.type === 'childList') {
-                for (const node of mut.addedNodes) {
-                    if (node.nodeType === 1) {
-                        if (node.matches && node.matches('.ds-markdown-paragraph, .fbb737a4')) {
-                            setTimeout(() => processMessage(node), 500);
-                        }
-                        const inner = node.querySelectorAll && node.querySelectorAll('.ds-markdown-paragraph, .fbb737a4');
-                        if (inner && inner.length) {
-                            inner.forEach(c => setTimeout(() => processMessage(c), 500));
-                        }
+            if (mut.type !== 'childList') continue;
+            for (const node of mut.addedNodes) {
+                if (node.nodeType !== 1) continue;
+
+                if (node.matches && node.matches('.ds-markdown-paragraph, .fbb737a4')) {
+                    if (!node.closest('._74c0879, .ds-think-content')) {
+                        setTimeout(() => processMessage(node), 500);
                     }
+                }
+
+                const inner = node.querySelectorAll
+                    ? node.querySelectorAll('.ds-markdown-paragraph, .fbb737a4')
+                    : null;
+
+                if (inner && inner.length) {
+                    inner.forEach(c => {
+                        if (!c.closest('._74c0879, .ds-think-content')) {
+                            setTimeout(() => processMessage(c), 500);
+                        }
+                    });
                 }
             }
         }

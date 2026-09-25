@@ -3,32 +3,46 @@
 
     // Функция для сворачивания отдельного блока мыслей
     function collapseThinkBlock(block) {
-        // Ищем контейнер с содержимым мыслей
         const content = block.querySelector('.ds-think-content');
-        if (!content) return false; // нет содержимого – нечего скрывать
-
-        // Если уже обработан – пропускаем
+        if (!content) return false;
         if (block.hasAttribute('data-think-collapsed')) return false;
 
-        // Скрываем содержимое
-        content.style.display = 'none';
-
-        // Находим заголовок (область клика)
         const header = block.querySelector('._5ab5d64');
+
+        // Если заголовок внутри content — скрываем только элементы после заголовка
+        if (header && content.contains(header)) {
+            let el = header.nextElementSibling;
+            while (el) {
+                el.style.display = 'none';
+                el = el.nextElementSibling;
+            }
+        } else {
+            // Иначе скрываем сам контейнер контента
+            content.style.display = 'none';
+        }
+
         if (header) {
-            // Добавляем обработчик клика для переключения видимости
             header.style.cursor = 'pointer';
             header.addEventListener('click', (e) => {
-                e.stopPropagation(); // предотвращаем возможные конфликты
+                e.stopPropagation();
                 const currentContent = block.querySelector('.ds-think-content');
-                if (currentContent) {
-                    const isHidden = currentContent.style.display === 'none';
+                if (!currentContent) return;
+
+                const isHidden = currentContent.style.display === 'none' ||
+                                 (header.nextElementSibling && header.nextElementSibling.style.display === 'none');
+
+                if (header && currentContent.contains(header)) {
+                    let el = header.nextElementSibling;
+                    while (el) {
+                        el.style.display = isHidden ? '' : 'none';
+                        el = el.nextElementSibling;
+                    }
+                } else {
                     currentContent.style.display = isHidden ? '' : 'none';
                 }
             });
         }
 
-        // Отмечаем блок как обработанный
         block.setAttribute('data-think-collapsed', 'true');
         return true;
     }
