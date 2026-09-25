@@ -1,84 +1,134 @@
-# gui/widgets/language_check.py
+from __future__ import annotations
+
 import threading
 import time
 from typing import Dict, List, Tuple
 
-import language_tool_python
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
+
+try:
+    import language_tool_python
+except Exception:
+    language_tool_python = None
+
+
+class _LanguageCheckSignals(QObject):
+    ready = Signal(int, list)  # (generation, matches)
+
+
+class _LanguageCheckTask(QRunnable):
+    def __init__(self, manager: "LanguageCheckerManager", text: str, generation: int):
+        super().__init__()
+        self._manager = manager
+        self._text = text
+        self._generation = generation
+        self.signals = _LanguageCheckSignals()
+        self.setAutoDelete(True)
+
+    def run(self) -> None:
+        matches = self._manager._check_sync(self._text)
+        # Эмитим только если это всё ещё актуальная проверка
+        if self._generation == self._manager.current_generation:
+            self.signals.ready.emit(self._generation, matches)
 
 
 class LanguageCheckerManager(QObject):
     """
-    Управляет асинхронной проверкой грамматики, стиля и пунктуации через LanguageTool.
+    Управляет проверкой грамматики, стиля и пунктуации через LanguageTool.
+    LanguageTool стартует лениво — при первой реальной проверке, в фоне.
     """
-    errors_ready = Signal(list)  # сигнал с ошибками для текущего текста
+
+    errors_ready = Signal(list)
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._tool = None
-        self._init_language_tool()
+        self._tool_lock = threading.Lock()
+        self._init_failed = language_tool_python is None
 
-        # Кэш для быстрых повторных проверок идентичного текста
         self._cache: Dict[str, Tuple[List, float]] = {}
-        self._cache_ttl = 10.0  # в секундах
+        self._cache_ttl = 10.0
         self._current_text = ""
-        self._check_lock = threading.Lock()
+        self.current_generation = 0
 
-    def _init_language_tool(self):
-        """Инициализация LanguageTool для русского и английского языков."""
-        try:
-            self._tool = language_tool_python.LanguageTool('ru-RU')
-        except Exception as e:
-            print(f"LanguageTool init failed: {e}")
-            self._tool = None
+        self._pool = QThreadPool.globalInstance()
 
-    def schedule_check(self, text: str):
-        """Запускает проверку в отдельном потоке."""
-        if not self._tool:
+    # --- инициализация движка (лениво, из воркер-потока) ---
+
+    def _ensure_tool(self) -> bool:
+        if self._init_failed:
+            return False
+        if self._tool is not None:
+            return True
+        with self._tool_lock:
+            if self._tool is not None:
+                return True
+            try:
+                self._tool = language_tool_python.LanguageTool('ru-RU')
+                print("[LanguageTool] инициализирован")
+                return True
+            except Exception as e:
+                print(f"[LanguageTool] init failed: {e}")
+                self._init_failed = True
+                return False
+
+    # --- публичное ---
+
+    def schedule_check(self, text: str) -> None:
+        if self._init_failed:
             return
         self._current_text = text
-        threading.Thread(target=self._check_async, daemon=True).start()
+        self.current_generation += 1
+        gen = self.current_generation
 
-    def _check_async(self):
-        """Проверка в отдельном потоке."""
-        with self._check_lock:
-            matches = self._check_text_cached(self._current_text)
-            self.errors_ready.emit(matches)
+        task = _LanguageCheckTask(self, text, gen)
+        task.signals.ready.connect(self._on_task_ready)
+        self._pool.start(task)
 
-    def _check_text_cached(self, text: str) -> List[Tuple[int, int, str, List[str]]]:
-        """Проверяет текст с кэшированием результатов."""
+    # --- внутреннее ---
+
+    def _on_task_ready(self, generation: int, matches: list) -> None:
+        if generation != self.current_generation:
+            return
+        self.errors_ready.emit(matches)
+
+    def _check_sync(self, text: str) -> List[Tuple[int, int, str, List[str]]]:
         if not text:
             return []
-        # Проверяем кэш
-        if text in self._cache:
-            cached_matches, timestamp = self._cache[text]
+        if not self._ensure_tool():
+            return []
+
+        # Кэш
+        cached = self._cache.get(text)
+        if cached is not None:
+            cached_matches, timestamp = cached
             if time.time() - timestamp < self._cache_ttl:
                 return cached_matches
 
-        # Получаем ошибки от LanguageTool
         try:
             raw_matches = self._tool.check(text)
         except Exception as e:
-            print(f"Error during grammar check: {e}")
+            print(f"[LanguageTool] check error: {e}")
             return []
 
-        # Преобразуем в единый формат: (start, end, message, suggestions)
         matches = [
             (
                 m.offset,
                 m.offset + m.error_length,
-                m.message.split('\n')[0],  # берём только первое сообщение
-                m.replacements[:5]
+                m.message.split('\n')[0],
+                m.replacements[:5],
             )
             for m in raw_matches
             if m.error_length > 0
         ]
 
-        # Сохраняем в кэш
         self._cache[text] = (matches, time.time())
         return matches
 
-    def shutdown(self):
-        """Останавливает LanguageTool сервер."""
-        if self._tool:
-            self._tool.close()
+    def shutdown(self) -> None:
+        if self._tool is not None:
+            try:
+                self._tool.close()
+            except Exception:
+                pass
+            self._tool = None

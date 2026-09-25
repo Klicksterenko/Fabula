@@ -2,11 +2,10 @@ import os
 
 from PySide6.QtCore import Qt, QTimer, QUrl, Signal, QPropertyAnimation, QEasingCurve, QPoint
 from PySide6.QtGui import QTextDocumentFragment, QTextCursor, QAction, QTextCharFormat, QColor
-from PySide6.QtMultimedia import QSoundEffect  # Импортируем QSoundEffect
+from PySide6.QtMultimedia import QSoundEffect
 from PySide6.QtWidgets import QLabel, QTextEdit
 
 from rpformatter.gui.widgets.language_check import LanguageCheckerManager
-from rpformatter.gui.widgets.spell_check import SpellCheckerManager
 
 
 class SmartTextEdit(QTextEdit):
@@ -40,9 +39,6 @@ class SmartTextEdit(QTextEdit):
         self._font_fade = QPropertyAnimation(self._font_overlay, b"windowOpacity", self)
         self._font_fade.setDuration(180)
         self._font_fade.setEasingCurve(QEasingCurve.Type.OutCubic)
-
-        self._spell_checker = SpellCheckerManager(self)
-        self._spell_checker.errors_ready.connect(self._apply_spell_highlights)
 
         self._language_checker = LanguageCheckerManager(self)
         self._language_checker.errors_ready.connect(self._apply_language_highlights)
@@ -109,7 +105,6 @@ class SmartTextEdit(QTextEdit):
 
     def _on_typing_pause(self):
         text = self.toPlainText()
-        self._spell_checker.schedule_check(text)
         self._language_checker.schedule_check(text)
 
     def _apply_language_highlights(self, errors):
@@ -181,7 +176,6 @@ class SmartTextEdit(QTextEdit):
     def contextMenuEvent(self, event):
         cursor = self.cursorForPosition(event.pos())
         cursor.select(QTextCursor.WordUnderCursor)
-        selected_word = cursor.selectedText()
         word_start = cursor.selectionStart()
         word_end = cursor.selectionEnd()
 
@@ -221,9 +215,6 @@ class SmartTextEdit(QTextEdit):
                     no_sugg.setEnabled(False)
                     menu.addAction(no_sugg)
 
-                add_action = QAction(f"Добавить '{word}' в словарь", self)
-                add_action.triggered.connect(lambda: self._add_word_to_dict(word))
-                menu.addAction(add_action)
                 menu.exec_(event.globalPos())
                 return
 
@@ -234,10 +225,6 @@ class SmartTextEdit(QTextEdit):
         cursor.setPosition(start)
         cursor.setPosition(end, QTextCursor.KeepAnchor)
         cursor.insertText(new_word)
-
-    def _add_word_to_dict(self, word):
-        self._spell_checker.add_word_to_user_dict(word)
-        self._on_typing_pause()
 
     def insertFromMimeData(self, source):
         """Вставка без форматирования + звук (один раз за вставку)."""
