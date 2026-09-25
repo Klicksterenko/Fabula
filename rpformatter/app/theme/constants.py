@@ -1,0 +1,13 @@
+from __future__ import annotations
+
+from PySide6.QtGui import QColor
+
+ACCENT_COLOR = QColor("#1976d2")
+LIGHT_TEXT = QColor("#f5f5f5")
+
+DEFAULT_UI_FONT_FAMILY = "Bahnschrift"
+DEFAULT_FONT_PT_EDITOR = 25
+DEFAULT_FONT_PT_BODY = 14
+DEFAULT_FONT_PT_SMALL = 14
+DEFAULT_FONT_PT_HEADING = 16
+DEFAULT_FONT_PT_TITLE = 18

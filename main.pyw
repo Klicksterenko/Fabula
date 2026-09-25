@@ -6,7 +6,7 @@ from pathlib import Path
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
-from rpformatter.app.window import RPFormatter
+from rpformatter.app.window import RPFormatterWindow
 from rpformatter.app.theme import apply_dark_theme
 from rpformatter.core.stores.app_preferences_store import AppPreferencesStore
 
@@ -34,6 +34,6 @@ if __name__ == "__main__":
 
     prefs_store = AppPreferencesStore()
     apply_dark_theme(app, prefs_store.preferences)
-    window = RPFormatter(prefs_store=prefs_store)
+    window = RPFormatterWindow(prefs_store=prefs_store)
     window.show()
     sys.exit(app.exec())

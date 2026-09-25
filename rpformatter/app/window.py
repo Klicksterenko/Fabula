@@ -15,7 +15,7 @@ from rpformatter.core.stores.app_preferences_store import AppPreferencesStore
 from rpformatter.core.stores.build_history_store import BuildHistoryStore
 from rpformatter.core.stores.characters_store import CharactersStore
 from rpformatter.core.stores.tab_drafts_store import TabDraftsStore
-from rpformatter.core.stores.settings_prompts_store import SettingsPromptsStore
+from rpformatter.core.stores.settings_prompts_store import SettingsPromptsStore, SettingEntry
 from rpformatter.core.world_time import parse_world_date
 from rpformatter.features.deepseek.ui.webview import DeepSeekWebContainer
 from rpformatter.features.editor.ui.widgets.output_editor import OutputEditor
@@ -44,13 +44,19 @@ class RPFormatterWindow(QMainWindow):
 
         # Данные сеттингов
         self._settings_store = SettingsPromptsStore()
+
         self.setting_titles: list[str] = []
+        self.chat_urls: dict[str, str] = {}
+        self.default_chat_url: str = ""
+        self.warning_prompts: dict[str, str] = {}
+
         self._apply_settings_store(self._settings_store)
+        self._ensure_initial_setting()
 
         if not self.setting_titles:
             raise RuntimeError(
-                "Файл settings_prompts.json пуст или не содержит сеттингов. "
-                "Добавьте хотя бы один объект в массив «settings»."
+                "Не удалось создать первый сеттинг и settings_prompts.json пуст. "
+                f"Проверьте права на запись в {self._settings_store.path}."
             )
 
         app_settings = QSettings("RPFormatter", "App")
@@ -68,7 +74,6 @@ class RPFormatterWindow(QMainWindow):
         self.history_store = BuildHistoryStore()
 
         self._shortcut_center = ShortcutCenter()
-        self._shortcut_center.validate_registry()
 
         # Центральный виджет
         central = QWidget()
@@ -153,6 +158,33 @@ class RPFormatterWindow(QMainWindow):
 
         self.output_editor.setFocus()
 
+    def _ensure_initial_setting(self) -> None:
+        """Если сеттингов нет — создаёт базовый и сохраняет его на диск.
+
+        Избавляет пользователя от необходимости редактировать JSON руками
+        при первом запуске. Дальше он может переименовать/удалить/дополнить
+        сеттинг через «Настройки → Сеттинги».
+        """
+        if self.setting_titles:
+            return
+
+        default_entry = SettingEntry(title="Мой сеттинг")
+        try:
+            self._settings_store.save(
+                [default_entry],
+                self._settings_store.default_chat_url,
+            )
+        except (ValueError, OSError) as exc:
+            QMessageBox.critical(
+                self,
+                "Первый запуск",
+                f"Не удалось создать первый сеттинг:\n{exc}",
+            )
+            return
+
+        self._settings_store.reload()
+        self._apply_settings_store(self._settings_store)
+
     def _lookup_lore_for_store(self, prompt_key: str, character_name: str) -> dict | None:
         """Провайдер для CharactersStore: возвращает метаданные персонажа из лорбука."""
         entry = self._settings_store.find_entry_by_title(prompt_key)
@@ -235,7 +267,7 @@ class RPFormatterWindow(QMainWindow):
         if title != self.current_prompt_key:
             self._on_prompt_changed(title)
 
-    def _on_preferences_saved(self, prefs) -> None:
+    def _on_preferences_saved(self) -> None:
         self._apply_all_preferences(update_toolbar_defaults=True)
 
     def _sync_all_player_characters(self) -> None:
@@ -303,7 +335,3 @@ class RPFormatterWindow(QMainWindow):
     def closeEvent(self, event) -> None:
         self.characters_store.save()
         super().closeEvent(event)
-
-
-# Backward compatible alias
-RPFormatter = RPFormatterWindow
