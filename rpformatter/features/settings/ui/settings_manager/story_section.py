@@ -1,3 +1,14 @@
+"""Секция сюжетных заметок внутри редактора сеттингов.
+
+Вкладка с таблицей заметок: название и обрезанное описание.
+Заметки хранятся в :attr:`SettingEntry.story_notes` и редактируются
+через :class:`~rpformatter.features.settings.ui.dialogs.story_note_dialog.StoryNoteDialog`.
+
+Как и :class:`~rpformatter.features.settings.ui.settings_manager.lore_section.LoreSection`,
+секция не хранит данные сама — работает с переданным ``SettingEntry``
+и эмитит :attr:`changed` при правках.
+"""
+
 from __future__ import annotations
 
 from PySide6.QtCore import Signal
@@ -5,18 +16,30 @@ from PySide6.QtWidgets import (
     QAbstractItemView, QDialog, QHBoxLayout, QHeaderView, QMessageBox,
     QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
-from rpformatter.shared.ui.helpers import icon_button, section_title, field_hint, shorten
 
 from rpformatter.core.stores.settings_prompts_store import SettingEntry
 from rpformatter.features.settings.ui.dialogs.story_note_dialog import StoryNoteDialog
+from rpformatter.shared.ui.helpers import icon_button, section_title, field_hint, shorten
 
 
 class StorySection(QWidget):
-    """Таблица сюжетных заметок и CRUD-кнопки под ней."""
+    """Таблица сюжетных заметок и CRUD-кнопки под ней.
+
+    Отличие от секции персонажей — две колонки вместо шести: только
+    название и краткое описание. Описание обрезается до 80 символов,
+    полный текст — в тултипе ячейки (с ограничением 4000 символов,
+    чтобы Qt не тормозил на очень длинных заметках).
+    """
 
     changed = Signal()
+    """Эмитится после добавления, изменения или удаления заметки."""
 
     def __init__(self, parent=None):
+        """Создаёт таблицу и панель кнопок.
+
+        Args:
+            parent: Родительский виджет.
+        """
         super().__init__(parent)
         self._entry: SettingEntry | None = None
 
@@ -57,6 +80,13 @@ class StorySection(QWidget):
         layout.addLayout(tools)
 
     def set_entry(self, entry: SettingEntry | None) -> None:
+        """Переключает секцию на другого родителя-сеттинга.
+
+        Args:
+            entry: Сеттинг, чьи заметки показывать. ``None``, если
+                ничего не выбрано — тогда таблица очищается,
+                кнопки отключаются.
+        """
         self._entry = entry
         self.refresh()
         enabled = entry is not None
@@ -64,6 +94,13 @@ class StorySection(QWidget):
             w.setEnabled(enabled)
 
     def refresh(self) -> None:
+        """Перестраивает таблицу из текущего ``entry``.
+
+        Название показывается как есть, описание обрезается через
+        :func:`~rpformatter.shared.ui.helpers.shorten` до 80 символов.
+        Полное описание — в тултипе, ограничено 4000 символами
+        (защита от тормозов Qt на очень длинных подсказках).
+        """
         if self._entry is None:
             self._table.setRowCount(0)
             return
@@ -78,12 +115,24 @@ class StorySection(QWidget):
     # ---------------------------------------------------------- CRUD
 
     def _current_row(self) -> int:
+        """Возвращает индекс выделенной строки с проверкой границ.
+
+        Returns:
+            Индекс в :attr:`SettingEntry.story_notes` или ``-1``,
+            если ничего не выбрано или индекс невалиден.
+        """
         row = self._table.currentRow()
         if self._entry is None or row < 0 or row >= len(self._entry.story_notes):
             return -1
         return row
 
     def _on_add(self) -> None:
+        """Открывает диалог создания заметки и добавляет её в сеттинг.
+
+        Название должно быть уникальным — проверяется перед
+        добавлением. Пустое название игнорируется (диалог такое
+        не пропускает на своей стороне, но здесь есть защита).
+        """
         if self._entry is None:
             return
         dlg = StoryNoteDialog(parent=self)
@@ -100,6 +149,13 @@ class StorySection(QWidget):
         self.changed.emit()
 
     def _on_edit(self) -> None:
+        """Открывает диалог редактирования выбранной заметки.
+
+        Если название изменилось, проверяется уникальность нового.
+        Если название то же — проверка пропускается, иначе
+        редактирование содержимого ложно падало бы на свою же
+        запись.
+        """
         row = self._current_row()
         if row < 0:
             QMessageBox.information(self, "Заметка", "Выберите заметку в таблице.")
@@ -117,6 +173,7 @@ class StorySection(QWidget):
         self.changed.emit()
 
     def _on_delete(self) -> None:
+        """Удаляет выбранную заметку после подтверждения."""
         row = self._current_row()
         if row < 0:
             QMessageBox.information(self, "Заметка", "Выберите заметку в таблице.")

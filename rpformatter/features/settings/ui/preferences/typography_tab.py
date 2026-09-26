@@ -1,3 +1,17 @@
+"""Вкладка настроек правил типографики.
+
+Каждое правило — отдельный чекбокс. Правила сгруппированы по смыслу:
+базовая очистка, знаки препинания, тире и кавычки, скобки и
+оформление. Группировка не влияет на порядок применения — он
+фиксирован в
+:func:`~rpformatter.core.typography.improve_typography`; здесь
+только удобство навигации по длинному списку.
+
+Две кнопки быстрого доступа: «Включить все правила» и «Выключить
+все правила». Полезно, когда пользователь хочет отключить конкретное
+правило, но не помнит, какие включены по умолчанию.
+"""
+
 from __future__ import annotations
 
 from PySide6.QtCore import Signal
@@ -40,14 +54,42 @@ _RULE_GROUPS: dict[str, list[str]] = {
         "asterisk_spacing",
     ],
 }
+"""Группировка правил типографики для UI.
+
+Ключ — заголовок группы, значение — список имён полей
+:class:`~rpformatter.core.typography.TypographyOptions`. Полный
+набор правил в :data:`~rpformatter.core.typography.TYPOGRAPHY_RULE_LABELS`;
+здесь только разбиение на группы для отображения.
+
+Порядок внутри групп — логический: сначала общие правила, потом
+более специфичные. Порядок самих групп — от базовых операций к
+стилистическим тонкостям.
+"""
 
 
 class TypographyTab(PreferencesTab):
-    """Правила типографики, применяемые при сборке текста."""
+    """Правила типографики, применяемые при сборке текста.
+
+    Чекбокс «Применять типографику при сборке» — общий выключатель.
+    Если он выключен, отдельные правила игнорируются, даже если
+    включены. Это позволяет пользователю временно отключить всю
+    типографику, не теряя кастомный набор правил.
+    """
 
     changed = Signal()
+    """Эмитится при изменении любого чекбокса или нажатии массовых кнопок."""
 
     def __init__(self, parent=None):
+        """Создаёт форму правил типографики.
+
+        Динамически строит чекбоксы из :data:`_RULE_GROUPS` и
+        :data:`~rpformatter.core.typography.TYPOGRAPHY_RULE_LABELS`:
+        если добавить новое правило в домен, оно появится здесь
+        автоматически при условии, что оно есть в одной из групп.
+
+        Args:
+            parent: Родительский виджет.
+        """
         super().__init__(parent)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 16, 16, 16)
@@ -91,19 +133,48 @@ class TypographyTab(PreferencesTab):
         layout.addStretch(1)
 
     def _emit_changed(self, *_):
+        """Эмитит :attr:`changed` и игнорирует аргументы от сигналов."""
         self.changed.emit()
 
     def _set_all(self, enabled: bool) -> None:
+        """Устанавливает или снимает все чекбоксы правил.
+
+        Каждый ``setChecked`` эмитит ``toggled``, который подписан на
+        :meth:`_emit_changed`. Дополнительный ``changed.emit()`` в
+        конце — страховка на случай, если Qt не эмитит ``toggled``
+        для чекбоксов, у которых состояние не изменилось.
+
+        Args:
+            enabled: ``True`` — включить все, ``False`` — выключить.
+        """
         for cb in self._checkboxes.values():
             cb.setChecked(enabled)
         self.changed.emit()
 
     def load_from(self, prefs: AppPreferences) -> None:
+        """Заполняет чекбоксы из снимка настроек.
+
+        Общее правило читается из поля ``typography_on_build``,
+        отдельные — через ``getattr`` из ``prefs.typography``.
+
+        Args:
+            prefs: Снимок настроек.
+        """
         self.typography_cb.setChecked(prefs.typography_on_build)
         for key, cb in self._checkboxes.items():
             cb.setChecked(getattr(prefs.typography, key))
 
     def collect_into(self, data: dict) -> None:
+        """Собирает состояние чекбоксов в общий словарь.
+
+        Создаёт объект
+        :class:`~rpformatter.core.typography.TypographyOptions`
+        со значениями всех правил и кладёт его под ключом
+        ``"typography"``.
+
+        Args:
+            data: Словарь для записи.
+        """
         data["typography_on_build"] = self.typography_cb.isChecked()
         data["typography"] = TypographyOptions(
             **{key: cb.isChecked() for key, cb in self._checkboxes.items()}

@@ -1,3 +1,32 @@
+"""Встроенный WebView DeepSeek с постоянным профилем и мостом.
+
+:class:`DeepSeekWebContainer` — публичное лицо всей фичи. Снаружи с
+ним работают четыре метода: :meth:`~DeepSeekWebContainer.navigate`,
+:meth:`~DeepSeekWebContainer.apply_preferences`,
+:meth:`~DeepSeekWebContainer.send_text`,
+:meth:`~DeepSeekWebContainer.regenerate_response`. Плюс
+:meth:`~DeepSeekWebContainer.open_devtools` для отладки.
+
+Внутри контейнер склеивает шесть сервисов фичи:
+
+- :func:`~rpformatter.features.deepseek.services.web_profile.create_deepseek_profile`
+  — постоянный профиль с cookies.
+- :class:`~rpformatter.features.deepseek.services.world_state_bridge.WorldStateBridge`
+  — мост JS → Python для мета-блока.
+- :func:`~rpformatter.features.deepseek.services.bridge_installer.install_bridge`
+  — установка JS-обёртки моста.
+- :class:`~rpformatter.features.deepseek.services.js_loader.JsLoader`
+  — загрузка и инъекция скриптов.
+- :class:`~rpformatter.features.deepseek.services.text_sender.TextSender`
+  — отправка текста в чат.
+- :class:`~rpformatter.features.deepseek.services.regenerate_clicker.RegenerateClicker`
+  — перегенерация через поиск иконки.
+
+Жизненный цикл страницы: при первой загрузке (``loadFinished``) мост
+устанавливается, JS-скрипты инъецируются, применяется размер шрифта.
+После этого контейнер готов к работе.
+"""
+
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, QUrl
@@ -7,7 +36,6 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QMainWindow, QVBoxLayout, QWidget
 
 from rpformatter.app.theme import CHAT_QSS
-
 from ..domain.resources import js_dir, regenerate_template_path
 from ..services.bridge_installer import install_bridge
 from ..services.js_loader import JsLoader
@@ -18,12 +46,25 @@ from ..services.world_state_bridge import WorldStateBridge
 
 
 class DeepSeekWebContainer(QWidget):
-    """Встроенный WebView для DeepSeek с persistent-профилем.
+    """Встроенный WebView для DeepSeek с постоянным профилем.
 
-    Склейка: профиль + мост + JS-инъекции + сервисы отправки/регенерации.
+    Виджет не имеет собственной логики — только склеивает профиль,
+    мост, загрузчик скриптов и два сервиса (отправка и регенерация).
+    Всё, что можно вынести в отдельный модуль, вынесено: контейнер
+    остаётся читаемым и меняется только при добавлении нового
+    сервиса.
     """
 
     def __init__(self, parent: QWidget | None = None):
+        """Создаёт контейнер и все вложенные сервисы.
+
+        Профиль и страница создаются сразу — они нужны для регистрации
+        моста. Мост и его JS-обёртка ставятся позже, при первой
+        загрузке страницы.
+
+        Args:
+            parent: Родительский виджет.
+        """
         super().__init__(parent)
         self._last_url: QUrl | None = None
         self._web_font_size_px = 18
@@ -68,6 +109,20 @@ class DeepSeekWebContainer(QWidget):
     # ------------------------------ жизненный цикл страницы
 
     def _on_page_loaded(self, ok: bool) -> None:
+        """Реагирует на завершение загрузки страницы.
+
+        При неудачной загрузке (ошибка сети, отменённый переход) метод
+        ничего не делает — следующий ``loadFinished`` (успешный)
+        отработает как обычно.
+
+        Порядок шагов важен: сначала устанавливается мост, потом
+        инъецируются скрипты, потом применяется размер шрифта. Если
+        поменять местами установку моста и инъекцию, ``meta_parser.js``
+        вызовет несуществующую функцию.
+
+        Args:
+            ok: Флаг успеха загрузки от ``loadFinished``.
+        """
         if not ok:
             return
         install_bridge(self.web_view)
@@ -75,12 +130,28 @@ class DeepSeekWebContainer(QWidget):
         self._apply_web_font_size()
 
     def _inject_scripts(self) -> None:
+        """Инъецирует все JS-скрипты из ``public/js`` по очереди.
+
+        Порядок соответствует алфавитному порядку файлов — это
+        соглашение фичи (см.
+        :meth:`~rpformatter.features.deepseek.services.js_loader.JsLoader.load_all`).
+        """
         for script in self._js_loader.load_all():
             self.web_view.page().runJavaScript(script)
 
     # ------------------------------ публичный API
 
     def navigate(self, url: str | QUrl) -> None:
+        """Переходит на указанный URL.
+
+        Игнорирует пустой URL — это защита от случайного вызова без
+        валидного адреса (например, когда у сеттинга не задан чат и
+        по какой-то причине не подставился URL по умолчанию).
+
+        Args:
+            url: Адрес чата DeepSeek как строка или
+                :class:`~PySide6.QtCore.QUrl`.
+        """
         qurl = QUrl(url) if not isinstance(url, QUrl) else url
         if qurl.isEmpty():
             return
@@ -88,17 +159,53 @@ class DeepSeekWebContainer(QWidget):
         self.web_view.load(qurl)
 
     def apply_preferences(self, prefs) -> None:
+        """Применяет пользовательские настройки зума и шрифта.
+
+        Args:
+            prefs: Снимок
+                :class:`~rpformatter.core.stores.app_preferences_store.AppPreferences`.
+                Берутся два поля: ``deepseek_zoom`` и
+                ``deepseek_font_size_px``.
+        """
         self.web_view.setZoomFactor(prefs.deepseek_zoom)
         self._web_font_size_px = prefs.deepseek_font_size_px
         self._apply_web_font_size()
 
     def send_text(self, text: str, callback=None) -> None:
+        """Отправляет текст в чат DeepSeek.
+
+        Делегирует в
+        :class:`~rpformatter.features.deepseek.services.text_sender.TextSender`.
+
+        Args:
+            text: Текст для отправки.
+            callback: Функция ``callback(success: bool)`` или ``None``.
+        """
         self._text_sender.send(text, callback)
 
     def regenerate_response(self, callback=None) -> None:
+        """Перегенерирует последний ответ DeepSeek.
+
+        Делегирует в
+        :class:`~rpformatter.features.deepseek.services.regenerate_clicker.RegenerateClicker`.
+
+        Args:
+            callback: Функция ``callback(success: bool)`` или ``None``.
+        """
         self._regenerate.regenerate(callback)
 
     def open_devtools(self) -> None:
+        """Открывает Web Inspector в отдельном окне.
+
+        Создаёт :class:`~PySide6.QtWidgets.QMainWindow` с отдельным
+        :class:`~PySide6.QtWebEngineWidgets.QWebEngineView`, куда
+        перенаправляет ``setDevToolsPage``. Окно не удаляется при
+        закрытии — сохраняется как ``self._dev_tools_window``, чтобы
+        не пересоздавать при повторных вызовах.
+
+        Используется для отладки JS-скриптов и селекторов, привязанных
+        к вёрстке DeepSeek.
+        """
         self._dev_tools_window = QMainWindow()
         self._dev_tools_view = QWebEngineView()
         self.web_view.page().setDevToolsPage(self._dev_tools_view.page())
@@ -113,6 +220,13 @@ class DeepSeekWebContainer(QWidget):
     # ------------------------------ внутреннее
 
     def _apply_web_font_size(self) -> None:
+        """Обновляет CSS-переменную ``--custom-font-size`` на странице.
+
+        Размер шрифта сообщений управляется CSS-переменной, которую
+        страница DeepSeek читает через свои стили. Меняем её значение
+        из JS — сам контент остаётся нетронутым, но рендерится с
+        заданным размером.
+        """
         js = (
             "document.documentElement.style.setProperty("
             f"'--custom-font-size', '{self._web_font_size_px}px');"

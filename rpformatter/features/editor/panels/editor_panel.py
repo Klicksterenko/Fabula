@@ -1,3 +1,18 @@
+"""Панель редактора: заголовок, выбор сеттинга и OutputEditor.
+
+:class:`EditorPanel` — это обёртка над
+:class:`~rpformatter.features.editor.ui.widgets.output_editor.OutputEditor`,
+которая добавляет сверху две вещи:
+
+- Заголовок «Редактор» с кнопкой настроек приложения.
+- Выпадающий список активных сеттингов.
+
+Сам редактор (вкладки, тулбар, поиск, попапы) живёт внутри
+:class:`~rpformatter.features.editor.ui.widgets.output_editor.OutputEditor`
+и не знает о существовании этой панели. Панель — тонкий слой,
+который просто связывает выбор сеттинга с колбэком главного окна.
+"""
+
 from __future__ import annotations
 
 import qtawesome as qta
@@ -19,17 +34,44 @@ from rpformatter.features.editor.ui.widgets.output_editor import OutputEditor
 
 
 class EditorPanel(QWidget):
-    """Отдельная панель редактора (с заголовком, выбором промпта и OutputEditor)"""
+    """Панель редактора с заголовком, выбором промпта и :class:`OutputEditor`.
+
+    Панель не хранит состояние сеттинга — только текущее выбранное
+    значение в комбобоксе и ссылку на колбэк. Смена сеттинга идёт
+    через ``on_prompt_changed_callback``, который прокидывает главное
+    окно. Так панель не знает, что происходит с другими фичами при
+    переключении (смена вкладок, навигация DeepSeek, синхронизация
+    лорбука) — этим занимается :class:`~rpformatter.app.window.RPFormatterWindow`.
+    """
 
     def __init__(
-        self,
-        output_editor: OutputEditor,
-        settings_titles: list,
-        current_prompt_key: str,
-        on_prompt_changed_callback,
-        on_manage_settings_callback=None,
-        parent=None,
+            self,
+            output_editor: OutputEditor,
+            settings_titles: list,
+            current_prompt_key: str,
+            on_prompt_changed_callback,
+            on_manage_settings_callback=None,
+            parent=None,
     ):
+        """Собирает панель и подписывается на события комбобокса.
+
+        Args:
+            output_editor: Готовый редактор, уже настроенный снаружи.
+                Панель не создаёт его, только встраивает.
+            settings_titles: Список названий сеттингов для комбобокса.
+            current_prompt_key: Активный сеттинг на момент создания.
+                Если он есть в ``settings_titles``, комбобокс сразу
+                встанет на него.
+            on_prompt_changed_callback: Функция ``callback(new_key: str)``,
+                которая вызывается при смене сеттинга пользователем.
+                Панель только эмитит намерение, вся логика переключения
+                — на стороне окна.
+            on_manage_settings_callback: Функция без аргументов для
+                кнопки-шестерёнки. Если ``None``, кнопка отключается —
+                это позволяет использовать панель без настроек,
+                например в тестах.
+            parent: Родительский виджет.
+        """
         super().__init__(parent)
 
         self.output_editor = output_editor
@@ -79,6 +121,8 @@ class EditorPanel(QWidget):
 
         layout.addLayout(prompt_row)
 
+        # Устанавливаем текущий сеттинг без эмита сигнала: это не
+        # действие пользователя, а инициализация начального состояния.
         self.prompt_combo.blockSignals(True)
         self.prompt_combo.setCurrentText(self.current_prompt_key)
         self.prompt_combo.blockSignals(False)
@@ -87,12 +131,32 @@ class EditorPanel(QWidget):
         apply_panel_ui_fonts(self)
 
     def _on_prompt_changed(self, new_key: str):
+        """Обрабатывает выбор сеттинга пользователем.
+
+        Пропускает событие, если ключ не входит в актуальный список
+        (защита от рассинхронизации при обновлении списка) или если
+        колбэк не задан. Иначе обновляет локальный ключ и вызывает
+        колбэк — дальше дело главного окна.
+
+        Args:
+            new_key: Название сеттинга, выбранное в комбобоксе.
+        """
         if new_key in self.settings_titles and self.on_prompt_changed_callback:
             self.current_prompt_key = new_key
             self.on_prompt_changed_callback(new_key)
 
     def set_current_prompt(self, key: str):
-        """Внешний вызов для смены промпта"""
+        """Меняет активный сеттинг программно, без эмита сигнала.
+
+        Используется, когда сеттинг выбирается не в этой панели,
+        а, например, в диалоге настроек. Сигнал не эмитится:
+        колбэк вызывать не нужно, потому что переключение уже
+        произошло из другого источника.
+
+        Args:
+            key: Название сеттинга. Если его нет в списке — ничего
+                не делается.
+        """
         if key in self.settings_titles:
             self.current_prompt_key = key
             self.prompt_combo.blockSignals(True)
@@ -100,7 +164,27 @@ class EditorPanel(QWidget):
             self.prompt_combo.blockSignals(False)
 
     def refresh_settings_titles(self, settings_titles: list, *, select_key: str | None = None) -> None:
-        """Обновляет список сеттингов в комбобоксе."""
+        """Обновляет список сеттингов в комбобоксе.
+
+        Вызывается после сохранения настроек, когда список сеттингов
+        мог измениться (добавлены, удалены, переименованы).
+
+        Логика выбора активного элемента:
+
+        1. Если передан ``select_key`` и он есть в новом списке —
+           выбирается он.
+        2. Иначе — текущий выбранный, если он остался в списке.
+        3. Иначе — первый из нового списка.
+
+        Сигнал ``currentTextChanged`` блокируется: обновление списка —
+        это не выбор пользователя, эмитить ``on_prompt_changed_callback``
+        не нужно.
+
+        Args:
+            settings_titles: Новый список названий сеттингов.
+            select_key: Если передан — этот ключ станет активным
+                (при условии, что он есть в списке).
+        """
         self.settings_titles = settings_titles
         current = select_key or self.prompt_combo.currentText()
         self.prompt_combo.blockSignals(True)

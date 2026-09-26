@@ -1,4 +1,16 @@
-"""CRUD для settings_prompts.json + модель лорбука."""
+"""Модель и CRUD для ``settings_prompts.json``.
+
+Модуль содержит:
+
+- Три dataclass-модели: :class:`StoryNote`, :class:`LoreCharacter`,
+  :class:`SettingEntry` — они описывают структуру одного сеттинга.
+- :class:`SettingsPromptsStore` — загрузка и атомарное сохранение
+  JSON-файла.
+
+Файл ``settings_prompts.json`` лежит в ``public/`` при разработке и рядом
+с ``.exe`` в собранном приложении. Путь определяется через
+:func:`rpformatter.core.prompts.json_path`.
+"""
 
 from __future__ import annotations
 
@@ -8,24 +20,37 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from rpformatter.core.prompts import json_path as settings_json_path
+from rpformatter.core.paths import settings_json_path
 
 
-# ---------- ЛОРБУК: ИСТОРИЯ ----------
+# ============================================================================
+# Модели лорбука
+# ============================================================================
+
 
 @dataclass
 class StoryNote:
-    """Отдельная заметка по лору/сюжету: название + многострочный текст."""
+    """Сюжетная заметка: название + многострочный текст.
+
+    Используется для описания заклинаний, артефактов, мест, фракций
+    и любого другого лора, не привязанного к конкретному персонажу.
+    """
 
     title: str
     body: str = ""
 
     def to_dict(self) -> dict:
+        """Сериализует в словарь для JSON. Обрезает пробелы в названии."""
         return {"title": self.title.strip(), "body": self.body}
 
     @classmethod
     def from_dict(cls, data) -> "StoryNote":
-        # Совместимость: старый формат story_aspects — просто строки
+        """Восстанавливает заметку из JSON-словаря.
+
+        Поддерживает устаревший формат, где заметка была просто строкой
+        (старое поле ``story_aspects``): в этом случае вся строка
+        становится ``body``, а ``title`` остаётся пустым.
+        """
         if isinstance(data, str):
             text = data.strip()
             return cls(title="", body=text)
@@ -37,23 +62,29 @@ class StoryNote:
         )
 
 
-# ---------- ЛОРБУК: ПЕРСОНАЖ ----------
-
 @dataclass
 class LoreCharacter:
-    """Персонаж сеттинга — минимум полей для лорбука.
-    Одежда/пресеты/наряд хранятся отдельно в CharactersStore и только для is_player_character=True.
+    """Персонаж сеттинга: минимум полей для лорбука.
+
+    Здесь только метаданные. Одежда, пресеты и текущий наряд хранятся
+    отдельно, в :class:`~rpformatter.core.stores.CharactersStore`, и только
+    для персонажей с ``is_player_character=True``.
     """
 
     first_name: str
     last_name: str = ""
-    birth_date: str = ""  # ISO: "1961-03-13" или ""
-    gender: str = ""  # "male" / "female" / "other" / ""
+    birth_date: str = ""
+    """ISO-дата ``ГГГГ-ММ-ДД`` или пустая строка."""
+
+    gender: str = ""
+    """Одно из ``"male"``, ``"female"``, ``"other"`` или пустая строка."""
+
     notes: str = ""
     is_player_character: bool = False
 
     @property
     def full_name(self) -> str:
+        """Полное имя: имя и фамилия через пробел, без лишних пробелов."""
         parts = []
         if self.first_name.strip():
             parts.append(self.first_name.strip())
@@ -62,6 +93,7 @@ class LoreCharacter:
         return " ".join(parts)
 
     def to_dict(self) -> dict:
+        """Сериализует в словарь для JSON."""
         return {
             "first_name": self.first_name.strip(),
             "last_name": self.last_name.strip(),
@@ -73,6 +105,11 @@ class LoreCharacter:
 
     @classmethod
     def from_dict(cls, data: dict) -> "LoreCharacter":
+        """Восстанавливает персонажа из JSON-словаря.
+
+        Отсутствующие поля заполняются пустыми значениями. Строковые
+        поля обрезаются по краям.
+        """
         return cls(
             first_name=str(data.get("first_name", "") or "").strip(),
             last_name=str(data.get("last_name", "") or "").strip(),
@@ -83,11 +120,18 @@ class LoreCharacter:
         )
 
 
-# ---------- СЕТТИНГ ----------
+# ============================================================================
+# Модель сеттинга
+# ============================================================================
+
 
 @dataclass
 class SettingEntry:
-    """Один сеттинг: промпт, чат, warning, лорбук."""
+    """Один сеттинг: чат DeepSeek, warning, лорбук, сюжетные заметки.
+
+    ``entry_id`` — стабильный идентификатор (UUID4). Он не меняется при
+    переименовании и нужен для :meth:`SettingsPromptsStore.detect_renames`.
+    """
 
     title: str
     deepseek_chat_url: str = ""
@@ -97,6 +141,8 @@ class SettingEntry:
     story_notes: list[StoryNote] = field(default_factory=list)
 
     def to_dict(self) -> dict:
+        """Сериализует в словарь. ``entry_id`` не сохраняется в файл —
+        он генерируется заново при каждой загрузке."""
         return {
             "title": self.title.strip(),
             "deepseek_chat_url": self.deepseek_chat_url.strip(),
@@ -107,15 +153,22 @@ class SettingEntry:
 
     @classmethod
     def from_dict(cls, data: dict, *, entry_id: str | None = None) -> "SettingEntry":
+        """Восстанавливает сеттинг из JSON-словаря.
+
+        Поддерживает миграцию старого формата: поле ``story_aspects``
+        (список строк) читается как ``story_notes``.
+
+        Args:
+            data: Словарь из JSON.
+            entry_id: Опциональный UUID. Если не передан — генерируется
+                новый. Используется при сохранении, чтобы сохранить
+                стабильность идентификатора для текущей сессии.
+        """
         lore_raw = data.get("lore_characters") or []
-        lore = [
-            LoreCharacter.from_dict(x)
-            for x in lore_raw
-            if isinstance(x, dict)
-        ]
+        lore = [LoreCharacter.from_dict(x) for x in lore_raw if isinstance(x, dict)]
+
         notes_raw = data.get("story_notes")
         if notes_raw is None:
-            # Обратная совместимость со старым форматом story_aspects: list[str]
             notes_raw = data.get("story_aspects") or []
         notes = [StoryNote.from_dict(x) for x in notes_raw]
 
@@ -128,15 +181,23 @@ class SettingEntry:
             story_notes=notes,
         )
 
-    # --- вспомогательное ---
+    # ----------------------------------------------------------------
+    # Помощники
+    # ----------------------------------------------------------------
 
     def player_characters(self) -> list[LoreCharacter]:
+        """Список управляемых персонажей (``is_player_character=True``)."""
         return [c for c in self.lore_characters if c.is_player_character]
 
     def non_player_characters(self) -> list[LoreCharacter]:
+        """Список неуправляемых персонажей."""
         return [c for c in self.lore_characters if not c.is_player_character]
 
     def find_character(self, full_name: str) -> LoreCharacter | None:
+        """Ищет персонажа по полному имени.
+
+        Пустая строка игнорируется. Сравнение точное, с учётом регистра.
+        """
         target = (full_name or "").strip()
         if not target:
             return None
@@ -146,6 +207,11 @@ class SettingEntry:
         return None
 
     def remove_character(self, full_name: str) -> bool:
+        """Удаляет персонажа по полному имени.
+
+        Returns:
+            ``True``, если персонаж был найден и удалён.
+        """
         target = (full_name or "").strip()
         if not target:
             return False
@@ -156,7 +222,15 @@ class SettingEntry:
         return False
 
     def compile_dump(self) -> str:
-        """Собирает текстовый дамп лорбука для промпта/превью."""
+        """Собирает текстовый дамп сеттинга для промпта.
+
+        Формат — Markdown: заголовок сеттинга, секция заметок, секция
+        управляемых персонажей, секция прочих персонажей. Разделитель —
+        пустая строка. Порядок персонажей сохраняется как в лорбуке.
+
+        Используется в кнопке «Превью» в настройках и как основа для
+        промпта, который отправляется в DeepSeek.
+        """
         parts: list[str] = [f"# Сеттинг: {self.title}"]
 
         if self.story_notes:
@@ -188,6 +262,11 @@ class SettingEntry:
 
     @staticmethod
     def _character_block(c: LoreCharacter) -> str:
+        """Формирует блок одного персонажа для :meth:`compile_dump`.
+
+        Пропускает пустые поля: если у персонажа только имя и фамилия —
+        блок состоит из одной строки ``### <Имя>``.
+        """
         lines = [f"### {c.full_name}"]
         if c.birth_date:
             lines.append(f"Дата рождения: {c.birth_date}")
@@ -198,20 +277,47 @@ class SettingEntry:
         return "\n".join(lines)
 
 
-# ---------- ХРАНИЛИЩЕ ----------
+# ============================================================================
+# Хранилище
+# ============================================================================
+
 
 class SettingsPromptsStore:
+    """Чтение и запись ``settings_prompts.json``.
+
+    Стор держит список сеттингов в памяти и синхронизирует его с файлом
+    при :meth:`reload` и :meth:`save`. Публичные геттеры возвращают копии
+    или агрегаты, чтобы внешний код не мутировал внутреннее состояние.
+
+    Запись атомарная: сначала пишется временный файл, потом он
+    переименовывается поверх старого. Это защищает от повреждения JSON
+    при падении во время записи.
+    """
+
     def __init__(self) -> None:
         self.default_chat_url: str = "https://chat.deepseek.com/"
+        """URL чата по умолчанию для сеттингов без своего адреса."""
+
         self.entries: list[SettingEntry] = []
+        """Загруженные сеттинги. Прямая мутация допустима, но требует
+        явного вызова :meth:`save`."""
+
         self._path: Path = settings_json_path()
         self.reload()
 
     @property
     def path(self) -> Path:
+        """Путь к файлу ``settings_prompts.json``."""
         return self._path
 
     def reload(self) -> None:
+        """Перечитывает файл с диска.
+
+        Если файла нет, файл пуст или содержит не-dict — оставляет
+        пустой список сеттингов и дефолтный URL. Ошибки JSON не
+        поднимаются: вызывающий код сам решает, создать ли первый
+        сеттинг (:meth:`~rpformatter.app.window.RPFormatterWindow._ensure_initial_setting`).
+        """
         self.default_chat_url = "https://chat.deepseek.com/"
         self.entries = []
         if not self._path.exists():
@@ -230,12 +336,20 @@ class SettingsPromptsStore:
             if isinstance(item, dict) and item.get("title"):
                 self.entries.append(SettingEntry.from_dict(item))
 
-    # --- ГЕТТЕРЫ ---
+    # ----------------------------------------------------------------
+    # Геттеры
+    # ----------------------------------------------------------------
 
     def get_settings_titles(self) -> list[str]:
+        """Список названий сеттингов в порядке из файла."""
         return [e.title for e in self.entries]
 
     def chat_urls_by_title(self) -> dict[str, str]:
+        """Карта «название сеттинга → URL чата».
+
+        Если у сеттинга нет своего URL — подставляется
+        :attr:`default_chat_url`. Пустые названия пропускаются.
+        """
         return {
             e.title: (e.deepseek_chat_url or self.default_chat_url)
             for e in self.entries
@@ -243,9 +357,11 @@ class SettingsPromptsStore:
         }
 
     def warning_prompts_by_title(self) -> dict[str, str]:
+        """Карта «название сеттинга → warning-промпт»."""
         return {e.title: e.warning_prompt for e in self.entries if e.title}
 
     def find_entry_by_title(self, title: str) -> SettingEntry | None:
+        """Ищет сеттинг по названию. Пустая строка игнорируется."""
         target = (title or "").strip()
         if not target:
             return None
@@ -255,12 +371,18 @@ class SettingsPromptsStore:
         return None
 
     def get_player_character_names(self, title: str) -> list[str]:
+        """Список полных имён управляемых персонажей сеттинга.
+
+        Пустые имена пропускаются. Если сеттинга нет — пустой список.
+        """
         entry = self.find_entry_by_title(title)
         if entry is None:
             return []
         return [c.full_name for c in entry.player_characters() if c.full_name]
 
-    # --- СОХРАНЕНИЕ ---
+    # ----------------------------------------------------------------
+    # Сохранение
+    # ----------------------------------------------------------------
 
     def save(
             self,
@@ -269,7 +391,25 @@ class SettingsPromptsStore:
             *,
             renames: dict[str, str] | None = None,
     ) -> None:
-        """Сохраняет JSON. renames: старый title -> новый title."""
+        """Атомарно сохраняет сеттинги в JSON.
+
+        Проверяет уникальность названий и непустоту перед записью. Если
+        есть переименования (``renames``) — синхронизирует данные в
+        :class:`CharactersStore` и :class:`TabDraftsStore`, перенося их
+        из старого ключа в новый.
+
+        Запись атомарная: сначала временный файл, потом ``replace``.
+
+        Args:
+            entries: Полный список сеттингов для сохранения.
+            default_chat_url: URL чата по умолчанию.
+            renames: Карта «старое название → новое». Нужна, чтобы
+                связанные сторы знали, какие ключи переносить.
+
+        Raises:
+            ValueError: Если список пуст, содержит пустые названия или
+                дубликаты.
+        """
         titles = [e.title.strip() for e in entries]
         if not titles:
             raise ValueError("Нужен хотя бы один сеттинг")
@@ -296,20 +436,38 @@ class SettingsPromptsStore:
         self.entries = deepcopy(entries)
 
         if renames:
-            from rpformatter.core.stores.characters_store import CharactersStore
-            from rpformatter.core.stores.tab_drafts_store import TabDraftsStore
+            self._apply_renames(renames)
 
-            chars = CharactersStore()
-            for old_title, new_title in renames.items():
-                if old_title and new_title and old_title != new_title:
-                    chars.rename_prompt_key(old_title, new_title)
-                    TabDraftsStore.rename_setting_storage(old_title, new_title)
+    def _apply_renames(self, renames: dict[str, str]) -> None:
+        """Переносит данные в связанных сторах при переименовании сеттингов.
+
+        Импорт сторов локальный — избегаем циклических зависимостей
+        на уровне модуля (см. :mod:`characters_store` и
+        :mod:`tab_drafts_store`).
+        """
+        from rpformatter.core.stores.characters_store import CharactersStore
+        from rpformatter.core.stores.tab_drafts_store import TabDraftsStore
+
+        chars = CharactersStore()
+        for old_title, new_title in renames.items():
+            if old_title and new_title and old_title != new_title:
+                chars.rename_prompt_key(old_title, new_title)
+                TabDraftsStore.rename_setting_storage(old_title, new_title)
 
     def detect_renames(
             self,
             before: list[SettingEntry],
             after: list[SettingEntry],
     ) -> dict[str, str]:
+        """Сравнивает два списка сеттингов и находит переименования.
+
+        Сравнение идёт по ``entry_id``: если у сеттинга из ``after`` есть
+        тот же ``entry_id``, что у одного из ``before``, но название
+        отличается — это переименование.
+
+        Returns:
+            Карта «старое название → новое». Пустая, если переименований нет.
+        """
         old_by_id = {e.entry_id: e.title for e in before}
         renames: dict[str, str] = {}
         for entry in after:
@@ -319,4 +477,9 @@ class SettingsPromptsStore:
         return renames
 
     def snapshot_entries(self) -> list[SettingEntry]:
+        """Возвращает глубокую копию списка сеттингов.
+
+        Нужна для сохранения «снимка до правок», чтобы потом вычислить
+        переименования через :meth:`detect_renames`.
+        """
         return deepcopy(self.entries)

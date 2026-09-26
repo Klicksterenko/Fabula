@@ -1,0 +1,12 @@
+{
+  "default_deepseek_chat_url": "https://chat.deepseek.com/",
+  "settings": [
+    {
+      "title": "Мой сеттинг",
+      "deepseek_chat_url": "",
+      "warning_prompt": "",
+      "lore_characters": [],
+      "story_notes": []
+    }
+  ]
+}

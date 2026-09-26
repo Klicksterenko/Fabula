@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fabula"
+version = "0.1.0"
+description = "RolePlay Formatter — десктопное приложение для текстовых ролевых игр с ИИ"
+requires-python = ">=3.10"
+dependencies = [
+    "PySide6>=6.6",
+    "qtawesome",
+    "opencv-python",
+    "numpy",
+    "mouse",
+    "language-tool-python",
+]
+
+[dependency-groups]
+dev = [
+    "ruff",
+    "pytest",
+]
+docs = [
+    "sphinx>=7.0",
+    "sphinx-rtd-theme",
+    "sphinx-autodoc-typehints",
+    "sphinxcontrib-napoleon",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["rpformatter*"]
+exclude = ["public*", "docs*", "tests*"]

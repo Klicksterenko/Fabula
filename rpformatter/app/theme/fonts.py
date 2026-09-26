@@ -1,3 +1,14 @@
+"""Создание и применение шрифтов интерфейса.
+
+Модуль инкапсулирует работу с :class:`QFont`: фабрики :func:`ui_font` и
+:func:`app_font` создают шрифт нужного размера, а :func:`apply_panel_ui_fonts`
+рекурсивно назначает шрифты виджетам по их ``objectName()``.
+
+Фактические размеры берутся из :mod:`rpformatter.app.theme.preferences` —
+то есть из текущих пользовательских настроек. Прямое обращение к
+константам :mod:`constants` не производится.
+"""
+
 from __future__ import annotations
 
 from PySide6.QtGui import QFont
@@ -17,6 +28,16 @@ from . import preferences as prefs
 
 
 def ui_font(point_size: int, *, bold: bool = False) -> QFont:
+    """Создаёт шрифт интерфейса заданного размера.
+
+    Args:
+        point_size: Размер в пунктах (pt).
+        bold: Если True, устанавливается начертание ``DemiBold``.
+
+    Returns:
+        Настроенный экземпляр :class:`QFont`. Семейство берётся из
+        текущих пользовательских настроек.
+    """
     font = QFont(prefs.UI_FONT_FAMILY, point_size)
     if bold:
         font.setWeight(QFont.Weight.DemiBold)
@@ -24,11 +45,31 @@ def ui_font(point_size: int, *, bold: bool = False) -> QFont:
 
 
 def app_font() -> QFont:
+    """Возвращает шрифт для :meth:`QApplication.setFont`.
+
+    Соответствует размеру основного текста интерфейса. Используется
+    при первичной настройке приложения и при переприменении настроек.
+    """
     return ui_font(prefs.FONT_PT_BODY)
 
 
 def apply_panel_ui_fonts(root: QWidget) -> None:
-    """Единый крупный шрифт для диалогов и боковых панелей."""
+    """Рекурсивно назначает шрифты виджетам внутри ``root``.
+
+    Размер шрифта определяется ``objectName()`` виджета. Виджеты без
+    известного имени получают размер основного текста. Логика покрывает
+    только те типы, что реально используются в диалогах и панелях:
+    метки, списки, поля ввода, текстовые области, комбобоксы, кнопки
+    и группы.
+
+    Args:
+        root: Корневой виджет, внутри которого нужно применить шрифты.
+
+    Note:
+        Функция вызывается после смены настроек, поэтому должна быть
+        дешёвой. Обход через ``findChildren()`` линейный по числу
+        потомков и выполняется только на границах жизненного цикла UI.
+    """
     body = ui_font(prefs.FONT_PT_BODY)
     small = ui_font(prefs.FONT_PT_SMALL)
     heading = ui_font(prefs.FONT_PT_HEADING, bold=True)

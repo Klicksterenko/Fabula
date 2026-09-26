@@ -1,3 +1,17 @@
+"""Секция персонажей лорбука внутри редактора сеттингов.
+
+Вкладка с таблицей персонажей: имя, фамилия, дата рождения, пол,
+флаг управляемого, заметки. Кнопки добавления, редактирования и
+удаления — под таблицей. Данные берутся из
+:class:`~rpformatter.core.stores.settings_prompts_store.SettingEntry`,
+который передаётся через :meth:`LoreSection.set_entry`.
+
+Секция не хранит собственный список: любое изменение идёт напрямую
+в ``SettingEntry``, принадлежащий родительскому виджету. Сигнал
+:attr:`LoreSection.changed` сообщает родителю, что нужно пометить
+сеттинг как «изменённый».
+"""
+
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
@@ -5,18 +19,34 @@ from PySide6.QtWidgets import (
     QAbstractItemView, QDialog, QHBoxLayout, QHeaderView, QMessageBox,
     QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
-from rpformatter.shared.ui.helpers import icon_button, section_title, field_hint, shorten, gender_label
 
 from rpformatter.core.stores.settings_prompts_store import SettingEntry
 from rpformatter.features.settings.ui.dialogs.lore_character_dialog import LoreCharacterDialog
+from rpformatter.shared.ui.helpers import icon_button, section_title, field_hint, shorten, gender_label
 
 
 class LoreSection(QWidget):
-    """Таблица персонажей лорбука и CRUD-кнопки под ней."""
+    """Таблица персонажей лорбука и CRUD-кнопки под ней.
+
+    Секция не является источником истины — она только отображает
+    содержимое :class:`SettingEntry` и открывает диалог для правок.
+    Все изменения сразу идут в переданный объект, а сигнал
+    :attr:`changed` позволяет родителю отследить модификацию.
+    """
 
     changed = Signal()
+    """Эмитится после добавления, изменения или удаления персонажа.
+
+    Аргумент не передаётся: родительский виджет и так знает, какой
+    сеттинг редактируется — он его и передал.
+    """
 
     def __init__(self, parent=None):
+        """Создаёт таблицу и панель кнопок.
+
+        Args:
+            parent: Родительский виджет.
+        """
         super().__init__(parent)
         self._entry: SettingEntry | None = None
 
@@ -64,6 +94,16 @@ class LoreSection(QWidget):
         layout.addLayout(tools)
 
     def set_entry(self, entry: SettingEntry | None) -> None:
+        """Переключает секцию на другого родителя-сеттинга.
+
+        Если ``entry`` равен ``None`` — таблица очищается, все кнопки
+        отключаются. Это состояние при отсутствии выбранного сеттинга
+        в списке слева.
+
+        Args:
+            entry: Сеттинг, чьих персонажей показывать. ``None``,
+                если ничего не выбрано.
+        """
         self._entry = entry
         self.refresh()
         enabled = entry is not None
@@ -71,6 +111,14 @@ class LoreSection(QWidget):
             w.setEnabled(enabled)
 
     def refresh(self) -> None:
+        """Перестраивает таблицу из текущего ``entry``.
+
+        Столбец «Управляемый» показывает галочку для персонажей с
+        флагом ``is_player_character``. Заметки обрезаются до 60
+        символов, полный текст — в тултипе ячейки.
+
+        Если ``entry`` равен ``None`` — таблица пустая.
+        """
         if self._entry is None:
             self._table.setRowCount(0)
             return
@@ -93,12 +141,25 @@ class LoreSection(QWidget):
     # ---------------------------------------------------------- CRUD
 
     def _current_row(self) -> int:
+        """Возвращает индекс выделенной строки с проверкой границ.
+
+        Returns:
+            Индекс в :attr:`SettingEntry.lore_characters` или ``-1``,
+            если ничего не выбрано или индекс невалиден.
+        """
         row = self._table.currentRow()
         if self._entry is None or row < 0 or row >= len(self._entry.lore_characters):
             return -1
         return row
 
     def _on_add(self) -> None:
+        """Открывает диалог создания персонажа и добавляет его в лорбук.
+
+        Имя персонажа должно быть уникальным — это проверяется перед
+        добавлением. Если пользователь оставил пустые имя и фамилию,
+        персонаж не создаётся, хотя диалог и закрылся с кодом Accepted
+        (см. :meth:`LoreCharacterDialog._on_accept`).
+        """
         if self._entry is None:
             return
         dlg = LoreCharacterDialog(parent=self)
@@ -115,6 +176,12 @@ class LoreSection(QWidget):
         self.changed.emit()
 
     def _on_edit(self) -> None:
+        """Открывает диалог редактирования выбранного персонажа.
+
+        Если пользователь переименовал персонажа, проверяется
+        уникальность нового имени. Старое имя в проверке не участвует
+        — иначе редактирование без смены имени ложно падало бы.
+        """
         row = self._current_row()
         if row < 0:
             QMessageBox.information(self, "Персонаж", "Выберите персонажа в таблице.")
@@ -134,6 +201,13 @@ class LoreSection(QWidget):
         self.changed.emit()
 
     def _on_delete(self) -> None:
+        """Удаляет выбранного персонажа после подтверждения.
+
+        Удаление идёт напрямую из списка :attr:`SettingEntry.lore_characters` —
+        объект персонажа стирается безвозвратно. Обвес персонажа в
+        :class:`~rpformatter.core.stores.characters_store.CharactersStore`
+        остаётся нетронутым.
+        """
         row = self._current_row()
         if row < 0:
             QMessageBox.information(self, "Персонаж", "Выберите персонажа в таблице.")

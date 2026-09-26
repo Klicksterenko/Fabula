@@ -1,3 +1,21 @@
+"""Панель пресетов одежды.
+
+Пресет — это именованный набор предметов из гардероба: например,
+«Парадная форма» или «Дорога». Из пресета можно одним нажатием
+заменить весь текущий наряд целиком.
+
+Панель содержит два независимых списка:
+
+- **Список пресетов** (верхний) — имена всех пресетов с фильтром по
+  названию.
+- **Состав пресета** (нижний) — предметы выбранного пресета,
+  отсортированные по категориям.
+
+Как и остальные панели редактора, хранит мапинг визуальных строк
+на индексы во внутреннем списке: пользователь может удалить
+отсортированный элемент, но удалиться должен именно он.
+"""
+
 from __future__ import annotations
 
 from PySide6.QtWidgets import (
@@ -14,7 +32,13 @@ from rpformatter.features.characters.domain.outfit import sort_outfit_by_categor
 
 
 class PresetsPanel(QWidget):
-    """Панель работы с пресетами одежды."""
+    """Панель работы с пресетами одежды.
+
+    Панель пассивна: сама не меняет данные, только эмитит сигналы
+    через слоты, подключённые снаружи методом :meth:`connect_signals`.
+    Вся логика — в
+    :class:`~rpformatter.features.characters.ui.dialogs.character_editor.model.CharacterEditorModel`.
+    """
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -72,6 +96,15 @@ class PresetsPanel(QWidget):
         layout.addLayout(preview_btn_layout)
 
     def set_presets(self, presets: dict[str, list[dict]]) -> None:
+        """Обновляет список пресетов с учётом активного фильтра.
+
+        Сохраняет выделение, если выбранный пресет всё ещё виден
+        после фильтрации. Если выбранный пресет отфильтрован — выделение
+        пропадает, и диалог перестаёт показывать состав пресета.
+
+        Args:
+            presets: Карта «название пресета → список предметов».
+        """
         self._presets = presets
         selected = self.current_preset_name()
         self.presets_list.clear()
@@ -91,15 +124,29 @@ class PresetsPanel(QWidget):
             if matches:
                 self.presets_list.setCurrentItem(matches[0])
 
-    def _apply_presets_filter(self):
+    def _apply_presets_filter(self) -> None:
+        """Перестраивает список при изменении текста фильтра."""
         self.set_presets(self._presets)
 
     def current_preset_name(self) -> str | None:
+        """Название выделенного пресета или ``None``, если ничего не выбрано."""
         item = self.presets_list.currentItem()
         return item.text() if item else None
 
-    def connect_signals(self, add_slot, delete_slot, apply_slot,
-                        add_to_preset_slot, remove_from_preset_slot):
+    def connect_signals(
+            self,
+            add_slot,
+            delete_slot,
+            apply_slot,
+            add_to_preset_slot,
+            remove_from_preset_slot,
+    ) -> None:
+        """Подключает пять слотов к пяти кнопкам панели.
+
+        Порядок слотов: создать пресет, удалить пресет, применить
+        пресет как наряд, добавить предмет в пресет, удалить предмет
+        из пресета.
+        """
         self.btn_add.clicked.connect(add_slot)
         self.btn_delete.clicked.connect(delete_slot)
         self.btn_apply.clicked.connect(apply_slot)
@@ -107,6 +154,15 @@ class PresetsPanel(QWidget):
         self.btn_remove_from_preset.clicked.connect(remove_from_preset_slot)
 
     def show_preset_preview(self, items: list[dict]) -> None:
+        """Заполняет список состава выбранного пресета.
+
+        Предметы сортируются по категориям для читаемости, но мапинг
+        сохраняет исходный порядок — удалять нужно именно тот элемент,
+        который выделил пользователь, а не его отражение в сортировке.
+
+        Args:
+            items: Список предметов пресета.
+        """
         self.preset_preview.clear()
         self._preview_rows.clear()
 
@@ -122,6 +178,11 @@ class PresetsPanel(QWidget):
         self.preview_meta_label.setText(f"{len(items)} предметов")
 
     def current_preview_row(self) -> int:
+        """Индекс выделенного предмета пресета в исходном списке.
+
+        Returns:
+            Индекс в исходном порядке или ``-1``, если ничего не выбрано.
+        """
         visual_row = self.preset_preview.currentRow()
         if visual_row < 0 or visual_row >= len(self._preview_rows):
             return -1

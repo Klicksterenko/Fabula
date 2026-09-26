@@ -1,3 +1,15 @@
+"""Карточка одного персонажа лорбука.
+
+Открывается из
+:class:`~rpformatter.features.settings.ui.settings_manager.lore_section.LoreSection`
+при добавлении или редактировании персонажа. Возвращает объект
+:class:`~rpformatter.core.stores.settings_prompts_store.LoreCharacter`
+с заполненными полями.
+
+Диалог не зависит от конкретного сеттинга: он работает с одним
+персонажем. Привязка к сеттингу — задача вызывающего кода.
+"""
+
 from __future__ import annotations
 
 from PySide6.QtCore import QDate
@@ -15,23 +27,53 @@ from PySide6.QtWidgets import (
     QWidget, QFrame, QGridLayout,
 )
 
-from rpformatter.core.stores.settings_prompts_store import LoreCharacter
 from rpformatter.app.theme import CHARACTER_EDITOR_DIALOG_QSS
-
+from rpformatter.core.stores.settings_prompts_store import LoreCharacter
 
 # Сентинел для "дата не указана". Значение выбрано достаточно ранним, чтобы
 # реальные даты рождения (19-20 век) в него не попали, но QDateEdit его понимал.
 _EMPTY_DATE = QDate(1800, 1, 1)
+"""Сентинел для «дата не указана».
+
+:class:`~PySide6.QtWidgets.QDateEdit` не поддерживает пустое значение
+напрямую, поэтому приходится использовать магическую дату. 1800 год
+достаточно ранний, чтобы реальные даты рождения персонажей в него
+не попадали, но всё ещё валидный для QDateEdit.
+
+Когда пользователь выбирает :data:`_EMPTY_DATE` — это трактуется
+как «дата не указана» и сохраняется пустой строкой в поле
+``birth_date``.
+"""
 
 
 class LoreCharacterDialog(QDialog):
-    """Карточка одного персонажа лорбука: имя, дата, пол, заметки, флаг ПК."""
+    """Карточка одного персонажа лорбука: имя, дата, пол, заметки, флаг ПК.
+
+    Поля:
+
+    - **Имя** и **фамилия** — раздельно. Хотя бы одно должно быть
+      заполнено (проверяется при сохранении).
+    - **Дата рождения** — календарное поле с поддержкой пустого
+      значения через :data:`_EMPTY_DATE`.
+    - **Пол** — выпадающий список с четырьмя вариантами, включая
+      «Не указан».
+    - **Управляемый персонаж** — флаг, попадает в
+      :attr:`LoreCharacter.is_player_character`.
+    - **Заметки** — многострочное текстовое поле.
+    """
 
     def __init__(
-        self,
-        character: LoreCharacter | None = None,
-        parent: QWidget | None = None,
+            self,
+            character: LoreCharacter | None = None,
+            parent: QWidget | None = None,
     ) -> None:
+        """Создаёт карточку в режиме создания или редактирования.
+
+        Args:
+            character: Существующий персонаж для редактирования.
+                Если ``None`` — режим создания, поля пустые.
+            parent: Родительский виджет.
+        """
         super().__init__(parent)
         self.setWindowTitle(
             "Персонаж" if character is None else f"Персонаж — {character.full_name}"
@@ -45,6 +87,17 @@ class LoreCharacterDialog(QDialog):
             self._load_from(character)
 
     def _setup_ui(self) -> None:
+        """Собирает форму карточки.
+
+        Раскладка сверху вниз:
+
+        1. Заголовок «Карточка персонажа» с акцентной линией.
+        2. Сетка 2×2: имя/фамилия, дата/пол.
+        3. Чекбокс «Управляемый персонаж».
+        4. Разделитель и заголовок секции «Заметки».
+        5. Многострочное поле заметок.
+        6. Кнопки «Сохранить» и «Отмена».
+        """
         root = QVBoxLayout(self)
         root.setContentsMargins(28, 24, 28, 22)
         root.setSpacing(18)
@@ -151,6 +204,14 @@ class LoreCharacterDialog(QDialog):
         self.first_name_edit.setFocus()
 
     def _load_from(self, c: LoreCharacter) -> None:
+        """Заполняет поля из существующего персонажа.
+
+        Дата парсится из ISO-строки. Если строка пустая или невалидная,
+        поле показывает :data:`_EMPTY_DATE` (то есть «не указана»).
+
+        Args:
+            c: Персонаж для редактирования.
+        """
         self.first_name_edit.setText(c.first_name)
         self.last_name_edit.setText(c.last_name)
 
@@ -167,6 +228,15 @@ class LoreCharacterDialog(QDialog):
         self.notes_edit.setPlainText(c.notes)
 
     def _on_accept(self) -> None:
+        """Проверяет минимальные требования и закрывает диалог.
+
+        Проверка одна: хотя бы одно из полей «имя» и «фамилия» должно
+        быть непустым. Если оба пустые — показывает предупреждение и
+        не закрывается.
+
+        Всё остальное (дата, пол, заметки) может быть пустым —
+        персонажа можно создать даже без этих данных.
+        """
         if not self.first_name_edit.text().strip() and not self.last_name_edit.text().strip():
             QMessageBox.warning(
                 self, "Ошибка", "Укажите хотя бы имя или фамилию."
@@ -175,6 +245,19 @@ class LoreCharacterDialog(QDialog):
         self.accept()
 
     def get_character(self) -> LoreCharacter:
+        """Собирает данные из полей в объект персонажа.
+
+        Дата берётся из поля и превращается в ISO-строку. Если
+        выбрано :data:`_EMPTY_DATE` — сохраняется пустая строка
+        (то есть «дата не указана»).
+
+        Строковые поля (имя, фамилия) обрезаются по краям. Заметки
+        не обрезаются — форматирование внутри заметок смысловое.
+
+        Returns:
+            Готовый объект
+            :class:`~rpformatter.core.stores.settings_prompts_store.LoreCharacter`.
+        """
         d = self.birth_date_edit.date()
         birth_date = "" if d == _EMPTY_DATE else d.toString("yyyy-MM-dd")
 

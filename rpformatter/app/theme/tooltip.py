@@ -1,10 +1,39 @@
+"""Формирование HTML-тултипов для кнопок панели инструментов.
+
+Модуль содержит одну функцию :func:`format_action_tooltip`, собирающую
+разметку тултипа с заголовком, выделенным сочетанием клавиш и пояснением.
+Стили заданы inline — глобальный QSS их не переопределяет.
+"""
+
 from __future__ import annotations
 
 import html
 
 
-def format_action_tooltip(title: str, shortcut: str, description: str = "") -> str:
-    """HTML для setToolTip: заголовок, сочетание клавиш, пояснение."""
+def format_action_tooltip(
+    title: str,
+    shortcut: str,
+    description: str = "",
+) -> str:
+    """Собирает HTML для :meth:`QWidget.setToolTip`.
+
+    Тултип состоит из трёх блоков:
+
+    1. Заголовок действия — крупный, светлый.
+    2. Подпись «Сочетание клавиш» и сама комбинация в моноширинном шрифте.
+    3. Пояснение — опциональный серый абзац.
+
+    Args:
+        title: Название действия, например ``"Шаблон действия"``.
+        shortcut: Строка сочетания клавиш, например ``"Ctrl+Shift+A"``.
+            Показывается как есть.
+        description: Пояснение к действию. Пустая строка — блок
+            пропускается.
+
+    Returns:
+        Готовая HTML-строка. Все текстовые поля экранированы, поэтому
+        символы ``<``, ``&`` и подобные не ломают разметку.
+    """
     title_e = html.escape(title)
     sc_e = html.escape(shortcut)
     desc_e = html.escape(description) if description else ""

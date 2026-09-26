@@ -1,3 +1,21 @@
+"""Построение подсветок для редактора.
+
+Модуль — набор чистых функций: на вход позиции ошибок и диапазонов
+поиска, на выход список :class:`~PySide6.QtWidgets.QTextEdit.ExtraSelection`,
+который редактор применяет одним вызовом.
+
+Три категории подсветок:
+
+- **Поиск** — два формата: совпадения и текущее совпадение.
+  Текущее выделяется ярче и подчёркивается.
+- **Орфография** — красная волнистая линия.
+- **Язык** — синяя волнистая линия.
+
+Форматы создаются на уровне модуля один раз при импорте: цвета не
+меняются, а создавать :class:`~PySide6.QtGui.QTextCharFormat` при
+каждом вызове дорого — редактор перерисовывается часто.
+"""
+
 from __future__ import annotations
 
 from PySide6.QtGui import QColor, QTextCharFormat, QTextCursor
@@ -12,6 +30,22 @@ def _fmt(
         underline_style: QTextCharFormat.UnderlineStyle | None = None,
         bold: bool = False,
 ) -> QTextCharFormat:
+    """Собирает формат по переданным атрибутам.
+
+    Удобная фабрика: не нужно создавать объект и вызывать set-методы
+    вручную. Пропущенные атрибуты остаются значениями по умолчанию
+    :class:`QTextCharFormat`.
+
+    Args:
+        background: Цвет фона.
+        foreground: Цвет текста.
+        underline: Цвет подчёркивания.
+        underline_style: Стиль подчёркивания.
+        bold: Жирное начертание.
+
+    Returns:
+        Настроенный формат.
+    """
     fmt = QTextCharFormat()
     if background is not None:
         fmt.setBackground(background)
@@ -39,6 +73,19 @@ _LANG = _fmt(underline=QColor(100, 100, 255), underline_style=QTextCharFormat.Sp
 
 
 def _selection(editor: QTextEdit, start: int, end: int, fmt: QTextCharFormat) -> QTextEdit.ExtraSelection:
+    """Создаёт одну подсветку для диапазона текста.
+
+    Args:
+        editor: Редактор, для которого строится подсветка. Нужен,
+            чтобы получить корректный курсор для диапазона.
+        start: Начало диапазона.
+        end: Конец диапазона.
+        fmt: Формат для подсветки.
+
+    Returns:
+        :class:`~PySide6.QtWidgets.QTextEdit.ExtraSelection`, готовый
+        к применению.
+    """
     sel = QTextEdit.ExtraSelection()
     cursor = editor.textCursor()
     cursor.setPosition(start)
@@ -56,6 +103,26 @@ def build_extra_selections(
         spell_errors: list,
         language_errors: list,
 ) -> list[QTextEdit.ExtraSelection]:
+    """Собирает все подсветки в один список для редактора.
+
+    Порядок добавления определяет наложение: подсветка поиска идёт
+    первой, ошибки — после. Если ошибка совпадает с найденным
+    фрагментом, волнистая линия рисуется поверх жёлтого фона.
+
+    Args:
+        editor: Редактор, к которому применяются подсветки.
+        find_ranges: Диапазоны совпадений поиска.
+        find_current_index: Индекс текущего совпадения в
+            ``find_ranges``. ``-1``, если ни одно не выбрано.
+        spell_errors: Список ошибок орфографии в формате
+            ``(start, end, word, suggestions)``.
+        language_errors: Список ошибок языка в формате
+            ``(start, end, message, suggestions)``.
+
+    Returns:
+        Список :class:`~PySide6.QtWidgets.QTextEdit.ExtraSelection`,
+        готовый для :meth:`QTextEdit.setExtraSelections`.
+    """
     selections: list[QTextEdit.ExtraSelection] = []
 
     for i, (start, end) in enumerate(find_ranges):
