@@ -73,6 +73,12 @@ CURRENT_CHARACTER_INFO_QSS = _load_qss("current_character_info.qss")
 NOTES_POPUP_QSS = _load_qss("notes_popup.qss")
 """Стили всплывающего окна заметок."""
 
+SETTINGS_POPUP_QSS = _load_qss("settings_popup.qss")
+"""Стили всплывающего окна выбора сеттингов"""
+
+SETTINGS_DIALOG_QSS = _load_qss("settings_dialog.qss")
+"""Стили редактора сеттингов."""
+
 CHARACTER_EDITOR_DIALOG_QSS = _load_qss("character_editor.qss")
 """Стили редактора персонажа."""
 
@@ -87,9 +93,6 @@ TEMPLATE_DIALOG_QSS = _load_qss("template_dialog.qss")
 
 TEMPLATES_POPUP_QSS = _load_qss("templates_popup.qss")
 """Стили попапа шаблонов и переводчика."""
-
-SETTINGS_DIALOG_QSS = _load_qss("settings_dialog.qss")
-"""Стили редактора сеттингов."""
 
 APP_PREFERENCES_DIALOG_QSS = _load_qss("app_preferences_dialog.qss")
 """Стили общего диалога настроек приложения."""

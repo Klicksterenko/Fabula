@@ -109,6 +109,7 @@ SHORTCUT_REGISTRY: dict[str, ShortcutSpec] = {
     },
     # --- главное окно ---
     "regenerate": ShortcutSpec("window", ("Ctrl+R",), "Перегенерировать ответ DeepSeek"),
+    "open_devtools": ShortcutSpec("window", ("Ctrl+Shift+I",), "Открыть Web Inspector")
 }
 """Единый реестр всех горячих клавиш приложения.
 

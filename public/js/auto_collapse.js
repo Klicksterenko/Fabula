@@ -7,41 +7,34 @@
         if (!content) return false;
         if (block.hasAttribute('data-think-collapsed')) return false;
 
-        const header = block.querySelector('._5ab5d64');
+        // Если заголовок не нашли — не рискуем скрывать весь контейнер.
+        const header = content.querySelector('._5ab5d64') || content.firstElementChild;
+        if (!header) return false;
 
-        // Если заголовок внутри content — скрываем только элементы после заголовка
-        if (header && content.contains(header)) {
-            let el = header.nextElementSibling;
-            while (el) {
-                el.style.display = 'none';
-                el = el.nextElementSibling;
+        // Скрываем только то, что идёт после заголовка, заголовок остаётся видимым.
+        let el = header.nextElementSibling;
+        while (el) {
+            el.style.display = 'none';
+            el = el.nextElementSibling;
+        }
+
+        header.style.cursor = 'pointer';
+        header.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const currentContent = block.querySelector('.ds-think-content');
+            if (!currentContent) return;
+            const currentHeader = currentContent.querySelector('._5ab5d64') || currentContent.firstElementChild;
+            if (!currentHeader) return;
+
+            const firstSibling = currentHeader.nextElementSibling;
+            const isHidden = firstSibling && firstSibling.style.display === 'none';
+
+            let cur = currentHeader.nextElementSibling;
+            while (cur) {
+                cur.style.display = isHidden ? '' : 'none';
+                cur = cur.nextElementSibling;
             }
-        } else {
-            // Иначе скрываем сам контейнер контента
-            content.style.display = 'none';
-        }
-
-        if (header) {
-            header.style.cursor = 'pointer';
-            header.addEventListener('click', (e) => {
-                e.stopPropagation();
-                const currentContent = block.querySelector('.ds-think-content');
-                if (!currentContent) return;
-
-                const isHidden = currentContent.style.display === 'none' ||
-                                 (header.nextElementSibling && header.nextElementSibling.style.display === 'none');
-
-                if (header && currentContent.contains(header)) {
-                    let el = header.nextElementSibling;
-                    while (el) {
-                        el.style.display = isHidden ? '' : 'none';
-                        el = el.nextElementSibling;
-                    }
-                } else {
-                    currentContent.style.display = isHidden ? '' : 'none';
-                }
-            });
-        }
+        });
 
         block.setAttribute('data-think-collapsed', 'true');
         return true;

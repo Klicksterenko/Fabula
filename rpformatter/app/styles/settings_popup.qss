@@ -1,0 +1,120 @@
+﻿QWidget#popup_container {
+    background-color: #141414;
+    border: 1px solid #2c2c2c;
+    border-radius: 12px;
+}
+
+QLabel#popup_title {
+    font-size: 15px;
+    font-weight: 600;
+    color: #ffffff;
+    padding: 4px 0 8px 4px;
+    background-color: transparent;
+}
+
+/* Стилизация поля поиска */
+QWidget#rp_settings_popup QLineEdit {
+    background-color: #1e1e1e;
+    color: #f5f5f5;
+    border: 1px solid #333333;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 13px;
+    selection-background-color: #3b82f6;
+}
+
+QWidget#rp_settings_popup QLineEdit:focus {
+    border: 1px solid #4b5563;
+    background-color: #232323;
+}
+
+/* Стили для дерева в менеджере сеттингов */
+QTreeWidget {
+    background-color: transparent;
+    border: 1px solid #2b2b2b;
+    border-radius: 8px;
+    outline: none;
+    font-size: 14pt;
+    padding: 8px;
+}
+
+QTreeWidget::viewport {
+    background-color: transparent;
+}
+
+QTreeWidget::item {
+    padding: 10px 8px;
+    border-radius: 6px;
+    margin-bottom: 2px;
+}
+
+QTreeWidget::item:hover {
+    background-color: #1a1a1a;
+}
+
+QTreeWidget::item:selected {
+    background-color: #262626;
+    color: #ffffff;
+}
+
+/* Убираем дефолтные ветки-стрелочки Qt */
+QTreeWidget::branch {
+    background: transparent;
+    border-image: none;
+    image: none;
+}
+
+QTreeWidget::branch:selected {
+    background: transparent;
+    border: none;
+}
+
+QTreeWidget::branch:hover {
+    background: transparent;
+    border: none;
+}
+
+QTreeView {
+    show-decoration-selected: 0;
+}
+
+/* Группы (родительские элементы) */
+QTreeWidget#rp_settings_tree QTreeWidgetItem:has-children {
+    padding-top: 10px;
+    padding-bottom: 4px;
+    color: #9ca3af;
+}
+
+/* Индикатор перетаскивания (Drop Indicator) */
+QTreeWidget#rp_settings_tree::drop-indicator {
+    border: 2px solid #3b82f6;
+    border-radius: 2px;
+}
+
+/* Нижняя панель и кнопка */
+QWidget#rp_settings_popup QPushButton {
+    background-color: #1f2937;
+    color: #e5e7eb;
+    border: 1px solid #374151;
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+QWidget#rp_settings_popup QPushButton:hover {
+    background-color: #374151;
+    border-color: #4b5563;
+}
+
+QWidget#rp_settings_popup QPushButton:pressed {
+    background-color: #111827;
+}
+
+/* Кнопка закрытия/очистки (если добавим) */
+QLineEdit#rp_search_edit QToolButton {
+    background: transparent;
+    border: none;
+    padding: 0;
+    margin: 0;
+}

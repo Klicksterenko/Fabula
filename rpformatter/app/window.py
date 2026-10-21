@@ -21,6 +21,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QSettings, Qt
+from PySide6.QtGui import QShortcut, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -197,6 +198,11 @@ class RPFormatterWindow(QMainWindow):
             "window",
             self,
             {"regenerate": self._regenerate_deepseek},
+        )
+        self._shortcut_center.bind_group(
+            "window",
+            self,
+            {"open_devtools": self.deepseek.open_devtools}
         )
 
         # --- Главный сплиттер: порядок слева направо = DeepSeek | Editor | Characters

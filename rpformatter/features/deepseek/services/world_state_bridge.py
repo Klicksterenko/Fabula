@@ -49,6 +49,9 @@ class WorldStateBridge(QObject):
     сам отбросить пустое значение.
     """
 
+    textStreamReceived = Signal(str)
+    """Эмитится с новым текстом из чата для анализа на зацикливание."""
+
     @Slot(str)
     def postMessage(self, payload_json: str) -> None:
         """Принимает сообщение от JS и эмитит сигнал, если формат верный.
@@ -72,7 +75,9 @@ class WorldStateBridge(QObject):
 
         if not isinstance(data, dict):
             return
-        if data.get("type") != "worldStateUpdate":
-            return
 
-        self.worldStateReceived.emit(data.get("content", ""))
+        if data.get("type") == "worldStateUpdate":
+            self.worldStateReceived.emit(data.get("content", ""))
+
+        elif data.get("type") == "textStreamUpdate":
+            self.textStreamReceived.emit(data.get("content", ""))

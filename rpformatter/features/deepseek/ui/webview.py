@@ -29,7 +29,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import Qt, QUrl, QTimer
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEnginePage
 from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -40,6 +40,7 @@ from ..domain.resources import js_dir, regenerate_template_path
 from ..services.bridge_installer import install_bridge
 from ..services.js_loader import JsLoader
 from ..services.regenerate_clicker import RegenerateClicker
+from ..services.repetition_guard import RepetitionGuard
 from ..services.text_sender import TextSender
 from ..services.web_profile import create_deepseek_profile
 from ..services.world_state_bridge import WorldStateBridge
@@ -105,6 +106,9 @@ class DeepSeekWebContainer(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
         layout.addWidget(web_frame, stretch=1)
+
+        self._guard = RepetitionGuard(window_size=150, ngram_size=3, threshold=5)
+        self._bridge.textStreamReceived.connect(self._on_text_stream)
 
     # ------------------------------ жизненный цикл страницы
 
@@ -181,6 +185,7 @@ class DeepSeekWebContainer(QWidget):
             text: Текст для отправки.
             callback: Функция ``callback(success: bool)`` или ``None``.
         """
+        self._guard.reset()
         self._text_sender.send(text, callback)
 
     def regenerate_response(self, callback=None) -> None:
@@ -218,6 +223,69 @@ class DeepSeekWebContainer(QWidget):
         self._dev_tools_window.show()
 
     # ------------------------------ внутреннее
+
+    def _on_text_stream(self, text: str) -> None:
+        """Обрабатывает новый текст из WebView.
+
+        Вызывается каждый раз, когда MutationObserver замечает
+        изменения в DOM.
+
+        Args:
+            text: Полный текст текущего сообщения.
+        """
+        if self._guard.process_new_text(text):
+            print("[RP Guard] Зацикливание! Останавливаем и корректируем.")
+            self._stop_generation()
+            self._guard.reset()
+
+            # Не пытаемся удалить сообщение, а сразу шлём корректировку
+            QTimer.singleShot(1000, self._inject_correction_prompt)
+
+    def _inject_correction_prompt(self) -> None:
+        # Этот текст должен быть достаточно резким, чтобы сбить паттерн
+        correction_text = (
+            "[OOC: СТОП. Предыдущий ответ сломался, пошёл повтор. "
+            "Забудь последние 2 абзаца. Продолжай историю с этого момента, "
+            "но пиши нормальными, полными предложениями. Без рубленых фраз.]"
+        )
+        self._text_sender.send(correction_text, callback=self._on_correction_sent)
+
+    def _on_correction_sent(self, success: bool) -> None:
+        if success:
+            print("[RP Guard] Корректирующий промпт отправлен. Ждём новый ответ.")
+
+    def _auto_regenerate(self) -> None:
+        """Запускает перегенерацию ответа."""
+        print("[RP Guard] Запуск перегенерации...")
+        self._regenerate.regenerate(callback=self._on_regeneration_done)
+
+    def _on_regeneration_done(self, success: bool) -> None:
+        """Колбэк после попытки клика по кнопке регенерации."""
+        if success:
+            print("[RP Guard] Регенерация успешно запущена.")
+        else:
+            print("[RP Guard] ОШИБКА: Не удалось найти кнопку регенерации. Возможно, селектор устарел или DeepSeek заблокировал кнопку.")
+
+    def _stop_generation(self) -> None:
+        """Программно нажимает кнопку остановки генерации в DeepSeek.
+
+        Ищет кнопку Stop по специфичным атрибутам или иконке.
+        Если кнопка не найдена, пытается отправить событие Escape.
+        """
+        stop_js = """
+                (function() {
+                    const stopBtn = document.querySelector('div[role="button"].ds-button--circle');
+
+                    if (stopBtn) {
+                        stopBtn.click();
+                        console.log('[RP] Нажата кнопка Stop');
+                    } else {
+                        console.log('[RP] Кнопка Stop не найдена. Пробуем отправить Escape.');
+                        document.dispatchEvent(new KeyboardEvent('keydown', {'key': 'Escape'}));
+                    }
+                })();
+                """
+        self.web_view.page().runJavaScript(stop_js)
 
     def _apply_web_font_size(self) -> None:
         """Обновляет CSS-переменную ``--custom-font-size`` на странице.

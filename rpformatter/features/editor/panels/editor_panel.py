@@ -18,7 +18,6 @@ from __future__ import annotations
 import qtawesome as qta
 from PySide6.QtCore import Qt, QSize
 from PySide6.QtWidgets import (
-    QComboBox,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -30,6 +29,7 @@ from rpformatter.app.theme import (
     EDITOR_QSS,
     apply_panel_ui_fonts,
 )
+from rpformatter.features.editor.ui.popups.settings_popup import SettingsManagerDialog
 from rpformatter.features.editor.ui.widgets.output_editor import OutputEditor
 
 
@@ -113,22 +113,31 @@ class EditorPanel(QWidget):
         prompt_row = QHBoxLayout()
         prompt_row.setSpacing(8)
 
-        self.prompt_combo = QComboBox()
-        self.prompt_combo.addItems(self.settings_titles)
-        self.prompt_combo.currentTextChanged.connect(self._on_prompt_changed)
-        self.prompt_combo.setToolTip("Активный сценарий")
-        prompt_row.addWidget(self.prompt_combo, stretch=1)
+        self.prompt_btn = QPushButton()
+        self.prompt_btn.setObjectName("rp_prompt_button")
+        self.prompt_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.prompt_btn.setText(f"📚 {current_prompt_key}")
+        self.prompt_btn.clicked.connect(self._open_settings_popup)
+        prompt_row.addWidget(self.prompt_btn, stretch=1)
+
+        self._settings_manager = SettingsManagerDialog(self)
+        self._settings_manager.setting_selected.connect(self._on_prompt_changed)
+        self._settings_titles = settings_titles
 
         layout.addLayout(prompt_row)
 
-        # Устанавливаем текущий сеттинг без эмита сигнала: это не
-        # действие пользователя, а инициализация начального состояния.
-        self.prompt_combo.blockSignals(True)
-        self.prompt_combo.setCurrentText(self.current_prompt_key)
-        self.prompt_combo.blockSignals(False)
-
         layout.addWidget(self.output_editor, stretch=1)
         apply_panel_ui_fonts(self)
+
+    def _open_settings_popup(self):
+        """Открывает большой диалог менеджера."""
+        # Передаем актуальный список сеттингов и текущий выбранный ключ
+        self._settings_manager.load_and_populate(self._settings_titles, self.current_prompt_key)
+
+        # Показываем по центру главного окна
+        self._settings_manager.show()
+        self._settings_manager.raise_()
+        self._settings_manager.activateWindow()
 
     def _on_prompt_changed(self, new_key: str):
         """Обрабатывает выбор сеттинга пользователем.
@@ -141,8 +150,9 @@ class EditorPanel(QWidget):
         Args:
             new_key: Название сеттинга, выбранное в комбобоксе.
         """
-        if new_key in self.settings_titles and self.on_prompt_changed_callback:
+        if new_key in self._settings_titles and self.on_prompt_changed_callback:
             self.current_prompt_key = new_key
+            self.prompt_btn.setText(f"📚 {new_key}")
             self.on_prompt_changed_callback(new_key)
 
     def set_current_prompt(self, key: str):
@@ -157,11 +167,9 @@ class EditorPanel(QWidget):
             key: Название сеттинга. Если его нет в списке — ничего
                 не делается.
         """
-        if key in self.settings_titles:
+        if key in self._settings_titles:
             self.current_prompt_key = key
-            self.prompt_combo.blockSignals(True)
-            self.prompt_combo.setCurrentText(key)
-            self.prompt_combo.blockSignals(False)
+            self.prompt_btn.setText(f"📚 {key}")
 
     def refresh_settings_titles(self, settings_titles: list, *, select_key: str | None = None) -> None:
         """Обновляет список сеттингов в комбобоксе.
@@ -185,17 +193,10 @@ class EditorPanel(QWidget):
             select_key: Если передан — этот ключ станет активным
                 (при условии, что он есть в списке).
         """
-        self.settings_titles = settings_titles
-        current = select_key or self.prompt_combo.currentText()
-        self.prompt_combo.blockSignals(True)
-        self.prompt_combo.clear()
-        if settings_titles:
-            self.prompt_combo.addItems(settings_titles)
-            if current in settings_titles:
-                self.prompt_combo.setCurrentText(current)
-                self.current_prompt_key = current
-            else:
-                first = next(iter(settings_titles))
-                self.prompt_combo.setCurrentText(first)
-                self.current_prompt_key = first
-        self.prompt_combo.blockSignals(False)
+        self._settings_titles = settings_titles
+        current = select_key or self.current_prompt_key
+
+        if current in settings_titles:
+            self.set_current_prompt(current)
+        elif settings_titles:
+            self.set_current_prompt(settings_titles[0])
