@@ -52,7 +52,6 @@ class SettingsManagerDialog(QDialog):
 
         self.setMinimumSize(970, 900)
 
-        # Применяем ВАШ стиль диалогов
         self.setStyleSheet(SETTINGS_POPUP_QSS)
 
         self._settings = QSettings("Fabula", "RPFormatter")

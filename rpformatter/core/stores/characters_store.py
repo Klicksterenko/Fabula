@@ -361,6 +361,32 @@ class CharactersStore(QObject):
             return "Другой"
         return ""
 
+    def get_gender(self, prompt_key: str, character_name: str) -> str | None:
+        """Возвращает ``"male"`` / ``"female"`` для персонажа, иначе ``None``.
+
+        Используется шаблонами для подстановки ``{GenderVarN}``: если
+        пол известен — берётся соответствующий вариант, иначе мужской
+        (фолбэк для ``"other"`` и «не указан»).
+
+        Источник — :meth:`get_character_details`: он уже сводит
+        метаданные из лорбука и обвеса, так что метод не дублирует
+        логику приоритетов.
+
+        Args:
+            prompt_key: Название сеттинга.
+            character_name: Полное имя персонажа.
+
+        Returns:
+            ``"male"``, ``"female"`` или ``None``.
+        """
+        if not (prompt_key and character_name):
+            return None
+        details = self.get_character_details(prompt_key, character_name)
+        gender = details.get("gender", "")
+        if gender in ("male", "female"):
+            return gender
+        return None
+
     def display_age(self, prompt_key: str, character_name: str) -> int | None:
         """Считает возраст персонажа на дату мира.
 

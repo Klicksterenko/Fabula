@@ -86,45 +86,37 @@ class TemplatesStore:
     # Изменение
     # ================================================================
 
-    def add(self, name: str, text: str) -> bool:
-        """Добавляет шаблон.
-
-        Имя обрезается по краям. Пустое имя или дубликат существующего
-        отклоняются.
-
-        Returns:
-            ``True``, если шаблон добавлен.
-        """
-        name = name.strip()
-        if not name:
+    def add(self, name: str, text: str, gender_vars: dict | None = None) -> bool:
+        """Добавляет шаблон. ``gender_vars`` — карта ``{GenderVarN: {male, female}}``."""
+        name = (name or "").strip()
+        if not name or any(t["name"] == name for t in self._templates):
             return False
-        for tmpl in self._templates:
-            if tmpl["name"] == name:
-                return False
-        self._templates.append({"name": name, "text": text})
+        self._templates.append({
+            "name": name,
+            "text": text,
+            "gender_vars": dict(gender_vars or {}),
+        })
         self._save()
         return True
 
-    def update(self, old_name: str, new_name: str, new_text: str) -> bool:
-        """Обновляет шаблон: переименование и/или замена текста.
-
-        Если новое имя совпадает с существующим (не считая самого
-        обновляемого шаблона) — операция отклоняется.
-
-        Returns:
-            ``True``, если шаблон был найден и обновлён.
-        """
-        old_name = old_name.strip()
-        new_name = new_name.strip()
-        if not old_name or not new_name:
+    def update(
+            self,
+            old_name: str,
+            new_name: str,
+            new_text: str,
+            gender_vars: dict | None = None,
+    ) -> bool:
+        """Обновляет шаблон. ``gender_vars`` заменяется целиком (не мержится)."""
+        new_name = (new_name or "").strip()
+        if not new_name:
             return False
-        for i, tmpl in enumerate(self._templates):
+        for tmpl in self._templates:
             if tmpl["name"] == old_name:
-                if new_name != old_name:
-                    for other in self._templates:
-                        if other["name"] == new_name:
-                            return False
-                self._templates[i] = {"name": new_name, "text": new_text}
+                if new_name != old_name and any(t["name"] == new_name for t in self._templates):
+                    return False
+                tmpl["name"] = new_name
+                tmpl["text"] = new_text
+                tmpl["gender_vars"] = dict(gender_vars or {})
                 self._save()
                 return True
         return False

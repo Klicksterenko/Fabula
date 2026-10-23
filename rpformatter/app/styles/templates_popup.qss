@@ -1,99 +1,148 @@
+/* -------- База -------- */
 QDialog {
     background-color: #090909;
     color: #f5f5f5;
 }
 QWidget {
     background: #090909;
+    font-size: 12pt;              /* было 16pt — перераздуто */
 }
-QTabWidget::pane {
-    border: none;
-    border-radius: 0;
-    background-color: #0d0d0d;
-}
-QTabBar::tab {
-    background-color: #141414;
-    border-top-left-radius: 4px;
-    border-top-right-radius: 4px;
-    margin-right: 2px;
-    color: #bfbfbf;
-}
-QTabBar::tab:selected {
-    background-color: #1d1d1d;
-    color: #ffffff;
-}
+
 QLabel {
+    background: transparent;
     color: #f5f5f5;
+    font-size: 12pt;
 }
 QLabel#SectionTitle {
-    font-size: 16pt;
+    font-size: 13pt;
     font-weight: 600;
     color: #ebebeb;
+    margin-bottom: 2px;
 }
-QLabel {
-    font-size: 16pt;
+QLabel#GenderVarHeader {
+    color: #a8a8a8;
+    font-size: 11pt;
 }
-QLineEdit, QTextEdit, QComboBox {
-    font-size: 16pt;
+
+/* -------- Поля ввода -------- */
+QLineEdit, QPlainTextEdit, QTextEdit, QComboBox {
     background-color: #111111;
     border: 1px solid #2f2f2f;
     border-radius: 6px;
-    padding: 7px 8px;
+    padding: 6px 10px;
     color: #f5f5f5;
+    font-size: 12pt;
+    selection-background-color: #3a3a3a;
 }
-QLineEdit:focus, QTextEdit:focus, QComboBox:focus {
+QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus, QComboBox:focus {
     border: 1px solid #4a4a4a;
 }
 QComboBox::drop-down {
     border: none;
+    width: 20px;
 }
 QComboBox::down-arrow {
     image: none;
     border: none;
 }
+QComboBox QAbstractItemView {
+    background-color: #141414;
+    border: 1px solid #2f2f2f;
+    color: #f5f5f5;
+    selection-background-color: #262626;
+    padding: 4px;
+    outline: none;
+}
+
+/* -------- Список -------- */
 QListWidget {
     background-color: #101010;
     border: 1px solid #2b2b2b;
     border-radius: 6px;
     color: #f5f5f5;
     outline: none;
-    font-size: 16pt;
+    font-size: 12pt;
+    padding: 4px;
 }
 QListWidget::item {
-    padding: 7px 10px;
+    padding: 8px 10px;
+    border-radius: 4px;
+    margin: 1px 2px;
 }
 QListWidget::item:selected {
     background-color: #262626;
+    color: #ffffff;
 }
 QListWidget::item:hover {
     background-color: #1a1a1a;
 }
+
+/* -------- Скролл и сплиттер -------- */
 QScrollArea {
     border: none;
     background: transparent;
 }
+QSplitter::handle {
+    background: #1a1a1a;
+}
+QSplitter::handle:hover {
+    background: #2a2a2a;
+}
+
+/* -------- Кнопки -------- */
 QPushButton {
     background-color: #1f1f1f;
     color: #ffffff;
     border: 1px solid #2f2f2f;
     border-radius: 6px;
-    padding: 8px 16px;
-    font-size: 16pt;
+    padding: 7px 16px;
+    font-size: 12pt;
 }
-QPushButton:hover {
-    background-color: #2a2a2a;
-}
-QPushButton:pressed {
-    background-color: #181818;
-}
+QPushButton:hover     { background-color: #2a2a2a; }
+QPushButton:pressed   { background-color: #181818; }
+QPushButton:disabled  { background-color: #141414; color: #666666; }
+
 QPushButton#PrimaryButton {
     background-color: #2b2b2b;
     border: 1px solid #404040;
     font-weight: 600;
 }
-QPushButton#PrimaryButton:hover {
-    background-color: #343434;
-}
+QPushButton#PrimaryButton:hover { background-color: #343434; }
+
 QPushButton#SecondaryButton {
     background-color: #181818;
     color: #c4c4c4;
+}
+
+/* Компактные кнопки управления списком */
+QPushButton#ListControlButton {
+    padding: 0;
+    font-size: 13pt;
+    background-color: transparent;
+    border: 1px solid #2f2f2f;
+}
+QPushButton#ListControlButton:hover {
+    background-color: #1a1a1a;
+}
+
+/* Чипы плейсхолдеров в редакторе */
+QPushButton#PlaceholderChip {
+    background: transparent;
+    border: 1px solid #333333;
+    border-radius: 12px;
+    padding: 4px 12px;
+    color: #c4c4c4;
+    font-size: 11pt;
+    font-family: 'Consolas', 'Courier New', monospace;
+}
+QPushButton#PlaceholderChip:hover {
+    background: #1f1f1f;
+    border-color: #4a4a4a;
+    color: #ffffff;
+}
+
+QLabel#GenderVarInfo {
+    color: #a8a8a8;
+    font-size: 11pt;
+    padding: 2px 0;
 }
