@@ -105,3 +105,6 @@ APP_PREFERENCES_DIALOG_QSS = _load_qss("app_preferences_dialog.qss")
 
 FIND_REPLACE_BAR_QSS = _load_qss("find_replace_bar.qss")
 """Стили панели поиска и замены в редакторе."""
+
+PROMPT_BUILDER_DIALOG_QSS = _load_qss("prompt_builder_dialog.qss")
+"""Стили модального диалога Prompt Builder."""

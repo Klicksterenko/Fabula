@@ -107,8 +107,24 @@ class DeepSeekWebContainer(QWidget):
         layout.setSpacing(0)
         layout.addWidget(web_frame, stretch=1)
 
-        self._guard = RepetitionGuard(window_size=150, ngram_size=3, threshold=5)
+        self._guard = RepetitionGuard(
+            window_size=150, ngram_size=3, threshold=5,
+            ttr_window=80, ttr_threshold=0.30,
+        )
+        self._reasoning_guard = RepetitionGuard(
+            window_size=120, ngram_size=3, threshold=5,
+            ttr_window=60, ttr_threshold=0.28,
+        )
         self._bridge.textStreamReceived.connect(self._on_text_stream)
+        self._bridge.reasoningStreamReceived.connect(self._on_reasoning_stream)
+
+        # Состояние recovery-машины.
+        self._loop_handling_in_progress = False
+        self._recovery_attempts = 0
+
+        # Auto-nudge (conflict anchor). 0 — выключено.
+        self._auto_nudge_interval = 0
+        self._messages_since_nudge = 0
 
     # ------------------------------ жизненный цикл страницы
 
@@ -224,35 +240,95 @@ class DeepSeekWebContainer(QWidget):
 
     # ------------------------------ внутреннее
 
+    # ------------------------------ обработка потоков
+
     def _on_text_stream(self, text: str) -> None:
-        """Обрабатывает новый текст из WebView.
-
-        Вызывается каждый раз, когда MutationObserver замечает
-        изменения в DOM.
-
-        Args:
-            text: Полный текст текущего сообщения.
-        """
+        """Content-поток: обычный ответ модели."""
+        if self._loop_handling_in_progress:
+            return
         if self._guard.process_new_text(text):
-            print("[RP Guard] Зацикливание! Останавливаем и корректируем.")
-            self._stop_generation()
-            self._guard.reset()
+            self._handle_loop("content", self._guard.last_trigger)
 
-            # Не пытаемся удалить сообщение, а сразу шлём корректировку
-            QTimer.singleShot(1000, self._inject_correction_prompt)
+    def _on_reasoning_stream(self, text: str) -> None:
+        """Reasoning-поток: thinking-блок, до появления ответа."""
+        if self._loop_handling_in_progress:
+            return
+        if self._reasoning_guard.process_new_text(text):
+            self._handle_loop("reasoning", self._reasoning_guard.last_trigger)
+
+    def _handle_loop(self, source: str, details: dict | None) -> None:
+        """Реакция на обнаруженное зацикливание.
+
+        Логика эскалации:
+        - Первая попытка — Stop + Regenerate (не засоряет чат).
+        - Вторая попытка — Stop + Correction prompt (OOC).
+        - Если Regenerate не удался (OpenCV не нашёл кнопку) —
+          сразу Correction prompt.
+        """
+        if self._loop_handling_in_progress:
+            return
+        self._loop_handling_in_progress = True
+        self._recovery_attempts += 1
+        print(f"[RP Guard] Loop #{self._recovery_attempts} in {source}: {details}")
+
+        self._stop_generation()
+
+        if self._recovery_attempts >= 2:
+            QTimer.singleShot(700, self._escalate_to_correction)
+        else:
+            QTimer.singleShot(700, self._attempt_regenerate)
+
+    def _attempt_regenerate(self) -> None:
+        self._guard.reset()
+        self._reasoning_guard.reset()
+        self._regenerate.regenerate(callback=self._on_regen_result)
+
+    def _on_regen_result(self, success: bool) -> None:
+        if success:
+            print("[RP Guard] Regeneration triggered")
+            QTimer.singleShot(3500, self._end_recovery)
+        else:
+            print("[RP Guard] Regenerate failed — escalating")
+            self._escalate_to_correction()
+
+    def _escalate_to_correction(self) -> None:
+        self._guard.reset()
+        self._reasoning_guard.reset()
+        self._inject_correction_prompt()
+        QTimer.singleShot(2500, self._end_recovery)
+
+    def _end_recovery(self) -> None:
+        self._loop_handling_in_progress = False
+        # Через 15 секунд тишины счётчик попыток сбрасывается.
+        QTimer.singleShot(15000, self._reset_recovery_counter)
+
+    def _reset_recovery_counter(self) -> None:
+        if not self._loop_handling_in_progress:
+            self._recovery_attempts = 0
+
+    # ------------------------------ correction prompt
+
+    _CORRECTION_PROMPT = (
+        "[OOC: Генерация была прервана из-за зацикливания. "
+        "Продолжи сцену с того же места, но:\n"
+        "— Не повторяй предыдущие абзацы и фразы.\n"
+        "— Пиши полными, разнообразными предложениями.\n"
+        "— Сдвинь сюжет вперёд: новое действие, реплика или решение.\n"
+        "— Сохраняй голос персонажа и конфликтную динамику.\n"
+        "Без OOC-комментариев. Сразу продолжай RP.]"
+    )
 
     def _inject_correction_prompt(self) -> None:
-        # Этот текст должен быть достаточно резким, чтобы сбить паттерн
-        correction_text = (
-            "[OOC: СТОП. Предыдущий ответ сломался, пошёл повтор. "
-            "Забудь последние 2 абзаца. Продолжай историю с этого момента, "
-            "но пиши нормальными, полными предложениями. Без рубленых фраз.]"
+        print("[RP Guard] Injecting correction prompt")
+        self._text_sender.send(
+            self._CORRECTION_PROMPT, callback=self._on_correction_sent
         )
-        self._text_sender.send(correction_text, callback=self._on_correction_sent)
 
     def _on_correction_sent(self, success: bool) -> None:
         if success:
-            print("[RP Guard] Корректирующий промпт отправлен. Ждём новый ответ.")
+            print("[RP Guard] Correction prompt sent")
+        else:
+            print("[RP Guard] Correction prompt failed to send")
 
     def _auto_regenerate(self) -> None:
         """Запускает перегенерацию ответа."""
@@ -300,3 +376,33 @@ class DeepSeekWebContainer(QWidget):
             f"'--custom-font-size', '{self._web_font_size_px}px');"
         )
         self.web_view.page().runJavaScript(js)
+
+    def nudge_conflict(self) -> None:
+        """Инъекция OOC-директивы для сохранения конфликта в сцене.
+
+        В веб-режиме мы не можем редактировать system prompt, поэтому
+        единственный способ «напомнить» модели о конфликтной динамике —
+        отправить сообщение от лица пользователя с префиксом [OOC:...].
+        DeepSeek V4 обычно воспринимает такие сообщения как мета-команду.
+        """
+        text = (
+            "[OOC: Напоминание для сюжета — сохраняй конфликт и напряжение "
+            "между персонажами. Не сглаживай противоречия, не мири их без "
+            "явных действий пользователя. Персонаж действует в соответствии "
+            "со своей карточкой, включая негативные и неудобные черты. "
+            "Продолжай историю.]"
+        )
+        self._text_sender.send(text)
+
+    def set_auto_nudge_interval(self, messages: int) -> None:
+        """Авто-nudge каждые N сообщений. 0 — выключено."""
+        self._auto_nudge_interval = max(0, messages)
+        self._messages_since_nudge = 0
+
+    def _maybe_auto_nudge(self) -> None:
+        if self._auto_nudge_interval <= 0:
+            return
+        self._messages_since_nudge += 1
+        if self._messages_since_nudge >= self._auto_nudge_interval:
+            self._messages_since_nudge = 0
+            self.nudge_conflict()
