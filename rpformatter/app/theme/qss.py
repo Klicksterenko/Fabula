@@ -37,7 +37,13 @@ def _load_qss(filename: str) -> str:
     else:
         base_dir = Path(__file__).parent.parent  # app/
 
-    candidates = [base_dir / "styles" / filename, base_dir / filename]
+    candidates = [
+        base_dir / "styles" / filename,
+        base_dir / filename,
+        base_dir / "rpformatter" / "app" / "styles" / filename,
+        base_dir / "rpformatter" / "app" / filename,
+    ]
+
     for path in candidates:
         if path.exists():
             try:

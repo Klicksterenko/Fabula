@@ -13,31 +13,34 @@ from pathlib import Path
 
 
 def settings_json_path() -> Path:
-    """Путь к ``settings_prompts.json``.
+    """Путь к ``settings_prompts.json`` (для чтения и записи).
 
-    Порядок поиска:
-
-    1. **Рядом с ``.exe``** — приоритет у внешнего файла, чтобы
-       пользователь мог править конфиг без пересборки.
-    2. **В каталоге PyInstaller onefile** — если рядом с exe нет,
-       берётся встроенный ресурс.
-    3. **В ``<project>/public/``** — при запуске из исходников.
-    4. **Рядом с этим модулем** — fallback для старых установок.
-
-    Returns:
-        Путь к файлу. Файл может не существовать — вызывающий код
-        сам решает, как реагировать.
+    Правила:
+    - frozen: файл всегда рядом с exe. Если рядом нет — дефолт
+      копируется из бандла (``_MEIPASS/public/`` или ``_MEIPASS/``).
+    - IDE: ``<project>/public/settings_prompts.json``.
+    - Fallback: рядом с модулем.
     """
     name = "settings_prompts.json"
+
     if getattr(sys, "frozen", False):
         exe_dir = Path(sys.executable).resolve().parent
-        next_to_exe = exe_dir / name
-        if next_to_exe.is_file():
-            return next_to_exe
-        base = getattr(sys, "_MEIPASS", None)
-        if base:
-            return Path(base) / name
-        return exe_dir / name
+        user_path = exe_dir / name
+
+        if user_path.is_file():
+            return user_path
+
+        bundled = _find_bundled_default(name)
+        if bundled is not None:
+            try:
+                user_path.write_text(
+                    bundled.read_text(encoding="utf-8"), encoding="utf-8"
+                )
+                return user_path
+            except OSError:
+                return bundled
+
+        return user_path
 
     project_root = Path(__file__).resolve().parents[2]
     candidate = project_root / "public" / name
@@ -45,3 +48,19 @@ def settings_json_path() -> Path:
         return candidate
 
     return Path(__file__).resolve().parent / name
+
+
+def _find_bundled_default(name: str) -> Path | None:
+    """Ищет вшитый дефолт в бандле, перебирая известные раскладки."""
+    meipass = getattr(sys, "_MEIPASS", None)
+    if not meipass:
+        return None
+    root = Path(meipass)
+    for candidate in (
+            root / "public" / name,
+            root / name,
+            root / "rpformatter" / name,
+    ):
+        if candidate.is_file():
+            return candidate
+    return None

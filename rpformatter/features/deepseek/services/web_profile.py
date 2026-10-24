@@ -43,16 +43,22 @@ def create_deepseek_profile(parent: QObject | None = None) -> QWebEngineProfile:
     Returns:
         Настроенный профиль с постоянным хранилищем.
     """
-    root = (
-            Path(QStandardPaths.writableLocation(QStandardPaths.AppDataLocation))
-            / "RPFormatter"
-            / "webengine"
-    )
-    root.mkdir(parents=True, exist_ok=True)
+    base = QStandardPaths.writableLocation(QStandardPaths.AppDataLocation)
+    if not base:  # страховка от пустой строки
+        base = str(Path.home() / ".rpformatter")
+
+    root = Path(base) / "RPFormatter" / "webengine"
+    storage = root / "storage"
+    cache = root / "cache"
+    storage.mkdir(parents=True, exist_ok=True)
+    cache.mkdir(parents=True, exist_ok=True)
+
+    # Диагностика — пусть будет, пригодится
+    print(f"[DeepSeek] persistent storage: {storage}")
 
     profile = QWebEngineProfile("rpformatter_deepseek", parent)
-    profile.setPersistentStoragePath(str(root / "storage"))
-    profile.setCachePath(str(root / "cache"))
+    profile.setPersistentStoragePath(str(storage))
+    profile.setCachePath(str(cache))
     profile.setPersistentCookiesPolicy(
         QWebEngineProfile.PersistentCookiesPolicy.AllowPersistentCookies
     )

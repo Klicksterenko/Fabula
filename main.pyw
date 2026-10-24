@@ -1,8 +1,9 @@
 """Точка входа: запуск приложения Role Play Formatter."""
-
+import os
 import sys
 from pathlib import Path
 
+from PySide6.QtCore import QCoreApplication, QStandardPaths
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
@@ -31,6 +32,9 @@ if __name__ == "__main__":
         app.setWindowIcon(QIcon(str(ico_path)))
     else:
         print(f"Иконка не найдена: {ico_path}")
+
+    QCoreApplication.setOrganizationName("Fabula")
+    QCoreApplication.setApplicationName("Fabula")
 
     prefs_store = AppPreferencesStore()
     apply_dark_theme(app, prefs_store.preferences)
