@@ -17,6 +17,12 @@
 Диалог ничего не сохраняет сам — только собирает данные из вкладок и
 передаёт их в стор. Сохранение сеттингов делегируется виджету-вкладке,
 который пишет файл сам.
+
+**Сигнал :attr:`prompt_builder_requested`** пробрасывается из
+:class:`SettingsManagerWidget` без изменений. Это зеркальный проброс
+относительно :class:`~rpformatter.features.settings.ui.dialogs.settings_manager_dialog.SettingsManagerDialog`:
+главное окно подписывается на оба диалога одним и тем же обработчиком
+и не думает о том, откуда пришёл запрос.
 """
 
 from __future__ import annotations
@@ -64,6 +70,8 @@ class AppPreferencesDialog(QDialog):
       в списке слева. Это не то же самое, что сохранение: иногда
       достаточно переключить активный сеттинг, чтобы приложение
       обновило контекст.
+    - :attr:`prompt_builder_requested` — пользователь создал новый
+      сеттинг и хочет собрать для него промпт.
 
     Диалог не хранит изменений до сохранения: если пользователь
     закроет окно без нажатия «Сохранить», все правки отбрасываются
@@ -81,6 +89,15 @@ class AppPreferencesDialog(QDialog):
 
     setting_activated = Signal(str)
     """Активирован другой сеттинг. Аргумент — название."""
+
+    prompt_builder_requested = Signal(str)
+    """Запрошено создание промпта для нового сеттинга.
+
+    Аргумент — ``entry_id`` только что созданного сеттинга.
+    Пробрасывается из
+    :attr:`~rpformatter.features.settings.ui.settings_manager.manager_widget.SettingsManagerWidget.prompt_builder_requested`
+    без изменений.
+    """
 
     def __init__(
             self,
@@ -164,6 +181,9 @@ class AppPreferencesDialog(QDialog):
         )
         self._settings_widget.saved.connect(self.settings_saved.emit)
         self._settings_widget.current_setting_changed.connect(self.setting_activated.emit)
+        self._settings_widget.prompt_builder_requested.connect(
+            self.prompt_builder_requested.emit
+        )
         self._tabs_widget.addTab(self._settings_widget, "Сеттинги")
 
         root.addLayout(self._build_footer())

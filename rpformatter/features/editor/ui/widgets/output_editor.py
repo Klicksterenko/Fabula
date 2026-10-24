@@ -782,3 +782,29 @@ class OutputEditor(QWidget):
             return
 
         self.tab_manager.rename_tab(index, new_title)
+
+    def insert_into_active_tab(self, text: str) -> None:
+        """Вставляет текст в позицию курсора активного редактора."""
+        editor = self.tab_manager.active_editor()
+        if editor is None:
+            return
+        cursor = editor.textCursor()
+        cursor.insertText(text)
+        editor.setTextCursor(cursor)
+
+    def switch_to_editor_tab(self) -> None:
+        """Переключает на вкладку «Редактор».
+
+        Используется после создания промпта в
+        :class:`~rpformatter.features.prompt_builder.ui.dialog.PromptBuilderDialog`,
+        чтобы вставка через :meth:`insert_into_active_tab` гарантированно
+        попала в редактор, а не в случайную заметку.
+
+        Если вкладки «Редактор» нет (например, менеджер вкладок её
+        ещё не создал) — метод ничего не делает: активной остаётся
+        текущая вкладка, вставка пойдёт в неё.
+        """
+        for i in range(self.tabs.count()):
+            if self.tab_manager.is_editor_tab(i):
+                self.tabs.setCurrentIndex(i)
+                return

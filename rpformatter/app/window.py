@@ -21,7 +21,6 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QSettings, Qt
-from PySide6.QtGui import QShortcut, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -32,15 +31,6 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from rpformatter.core.stores.app_preferences_store import AppPreferencesStore
-from rpformatter.core.stores.build_history_store import BuildHistoryStore
-from rpformatter.core.stores.characters_store import CharactersStore
-from rpformatter.core.stores.tab_drafts_store import TabDraftsStore
-from rpformatter.core.stores.settings_prompts_store import SettingEntry, SettingsPromptsStore
-from rpformatter.core.world_time import parse_world_date
-from rpformatter.features.deepseek.ui.webview import DeepSeekWebContainer
-from rpformatter.features.editor.ui.widgets.output_editor import OutputEditor
-from rpformatter.features.settings.ui.dialogs.app_preferences_dialog import AppPreferencesDialog
 from rpformatter.app.theme import (
     CHAT_QSS,
     EDITOR_QSS,
@@ -48,8 +38,18 @@ from rpformatter.app.theme import (
     apply_panel_ui_fonts,
     apply_preferences_to_app,
 )
+from rpformatter.core.stores.app_preferences_store import AppPreferencesStore
+from rpformatter.core.stores.build_history_store import BuildHistoryStore
+from rpformatter.core.stores.characters_store import CharactersStore
+from rpformatter.core.stores.settings_prompts_store import SettingEntry, SettingsPromptsStore
+from rpformatter.core.stores.tab_drafts_store import TabDraftsStore
+from rpformatter.core.world_time import parse_world_date
 from rpformatter.features.characters.ui.panels.characters_panel import CharactersPanel
+from rpformatter.features.deepseek.ui.webview import DeepSeekWebContainer
 from rpformatter.features.editor.panels.editor_panel import EditorPanel
+from rpformatter.features.editor.ui.widgets.output_editor import OutputEditor
+from rpformatter.features.prompt_builder.ui.dialog import PromptBuilderDialog
+from rpformatter.features.settings.ui.dialogs.app_preferences_dialog import AppPreferencesDialog
 from rpformatter.shared.shortcuts.shortcuts import ShortcutCenter
 
 
@@ -272,7 +272,7 @@ class RPFormatterWindow(QMainWindow):
     # ================================================================
 
     def _lookup_lore_for_store(
-        self, prompt_key: str, character_name: str
+            self, prompt_key: str, character_name: str
     ) -> dict | None:
         """Провайдер метаданных персонажа для :class:`CharactersStore`.
 
@@ -517,8 +517,9 @@ class RPFormatterWindow(QMainWindow):
         """Открывает диалог настроек приложения.
 
         Создаёт новый экземпляр :class:`AppPreferencesDialog` при каждом
-        вызове и подключает три сигнала: сохранение предпочтений,
-        сохранение сеттингов, активация сеттинга из диалога.
+        вызове и подключает четыре сигнала: сохранение предпочтений,
+        сохранение сеттингов, активация сеттинга из диалога и запрос
+        на создание промпта для нового сеттинга.
         """
         dialog = AppPreferencesDialog(
             self._prefs_store,
@@ -528,10 +529,46 @@ class RPFormatterWindow(QMainWindow):
         dialog.preferences_saved.connect(self._on_preferences_saved)
         dialog.settings_saved.connect(self._reload_settings_from_disk)
         dialog.setting_activated.connect(self._on_setting_activated)
+        dialog.prompt_builder_requested.connect(self._on_prompt_builder_requested)
         dialog.exec()
 
+    def _on_prompt_builder_requested(self, entry_id: str) -> None:
+        """Открывает Prompt Builder после создания нового сеттинга.
+
+        Сигнал :attr:`AppPreferencesDialog.prompt_builder_requested`
+        приходит, когда пользователь нажал «+» во вкладке «Сеттинги».
+        Диалог уже создал запись в ``settings_prompts.json`` и
+        переключил форму на неё — остаётся предложить собрать промпт.
+
+        Аргумент ``entry_id`` сейчас не используется: PromptBuilderDialog
+        не привязан к конкретному сеттингу. Оставлен на будущее, когда
+        черновики промптов будут сохраняться per-setting.
+
+        Args:
+            entry_id: Идентификатор только что созданного сеттинга.
+        """
+        dialog = PromptBuilderDialog(parent=self)
+        dialog.prompt_created.connect(self._on_prompt_created)
+        dialog.exec()
+
+    def _on_prompt_created(self, text: str) -> None:
+        """Вставляет готовый промпт в редактор.
+
+        Сигнал :attr:`PromptBuilderDialog.prompt_created`. Переключаемся
+        на вкладку «Редактор» — иначе текст уйдёт в активную заметку,
+        что обычно не то, чего ждёт пользователь. Затем вставляем текст
+        в позицию курсора.
+
+        Args:
+            text: Готовый текст промпта, собранный Prompt Builder.
+        """
+        if not text:
+            return
+        self.output_editor.switch_to_editor_tab()
+        self.output_editor.insert_into_active_tab(text)
+
     def _apply_all_preferences(
-        self, *, update_toolbar_defaults: bool = False
+            self, *, update_toolbar_defaults: bool = False
     ) -> None:
         """Применяет пользовательские настройки ко всем компонентам окна.
 

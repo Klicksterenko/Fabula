@@ -1,0 +1,324 @@
+﻿/* =========================================================
+   PromptBuilderDialog — тёмный минималистичный стиль
+   По духу близок к character_editor_dialog.qss.
+   ========================================================= */
+
+QDialog {
+    background-color: #090909;
+    color: #f5f5f5;
+}
+
+/* =========================================================
+   Лейблы
+   ========================================================= */
+
+QLabel {
+    color: #e5e5e5;
+    background: transparent;
+}
+
+QLabel:disabled {
+    color: #7a7a7a;
+}
+
+QLabel#DialogSubtitle {
+    color: #8a8a8a;
+    font-size: 9pt;
+    line-height: 1.4;
+}
+
+/* =========================================================
+   QGroupBox — секции формы (Мир, Персонаж, Заметки,
+   Оформление ответа, Режим мышления, Правила)
+   ========================================================= */
+
+QGroupBox {
+    font-size: 11pt;
+    font-weight: 600;
+    color: #e5e5e5;
+    border: none;
+    background: transparent;
+    margin-top: 16px;
+    padding-top: 6px;
+}
+
+QGroupBox::title {
+    subcontrol-origin: margin;
+    subcontrol-position: top left;
+    left: 2px;
+    padding: 0 4px 2px 0;
+    color: #e5e5e5;
+}
+
+QGroupBox::title:disabled {
+    color: #6a6a6a;
+}
+
+QGroupBox:disabled {
+    color: #6a6a6a;
+}
+
+/* =========================================================
+   QLineEdit / QPlainTextEdit / QComboBox — компактные поля
+   ========================================================= */
+
+QLineEdit,
+QPlainTextEdit,
+QComboBox {
+    font-size: 10pt;
+    min-height: 22px;
+    padding: 6px 10px;
+    background-color: #0f0f0f;
+    border: 1px solid #262626;
+    border-radius: 6px;
+    color: #f0f0f0;
+    selection-background-color: #2b2b2b;
+    selection-color: #ffffff;
+}
+
+QLineEdit:hover,
+QPlainTextEdit:hover,
+QComboBox:hover {
+    border-color: #343434;
+    background-color: #121212;
+}
+
+QLineEdit:focus,
+QPlainTextEdit:focus,
+QComboBox:focus {
+    border-color: #5a5a5a;
+    background-color: #131313;
+}
+
+QLineEdit:disabled,
+QPlainTextEdit:disabled,
+QComboBox:disabled {
+    color: #7a7a7a;
+    background-color: #0d0d0d;
+    border-color: #232323;
+}
+
+/* Placeholder — приглушённый */
+QLineEdit::placeholder,
+QPlainTextEdit::placeholder {
+    color: #5a5a5a;
+}
+
+/* Read-only поля (предпросмотр) — темнее и без hover-эффекта */
+QPlainTextEdit[readOnly="true"] {
+    background-color: #0a0a0a;
+    color: #c8c8c8;
+    border-color: #1f1f1f;
+}
+
+QPlainTextEdit[readOnly="true"]:hover {
+    background-color: #0a0a0a;
+    border-color: #1f1f1f;
+}
+
+QPlainTextEdit[readOnly="true"]:focus {
+    background-color: #0a0a0a;
+    border-color: #2a2a2a;
+}
+
+/* =========================================================
+   QComboBox — drop-down и стрелка
+   ========================================================= */
+
+QComboBox::drop-down {
+    subcontrol-origin: padding;
+    subcontrol-position: center right;
+    width: 22px;
+    background: #171717;
+    border-left: 1px solid #2f2f2f;
+    border-top-right-radius: 6px;
+    border-bottom-right-radius: 6px;
+}
+
+QComboBox::drop-down:hover {
+    background: #222222;
+}
+
+QComboBox::down-arrow {
+    image: none;
+    width: 0;
+    height: 0;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-top: 5px solid #cfcfcf;
+    margin-right: 8px;
+}
+
+QComboBox QAbstractItemView {
+    background-color: #171717;
+    color: #f5f5f5;
+    border: 1px solid #2f2f2f;
+    border-radius: 6px;
+    selection-background-color: #2b2b2b;
+    selection-color: #ffffff;
+    outline: none;
+    padding: 4px;
+}
+
+/* =========================================================
+   QCheckBox — правила
+   ========================================================= */
+
+QCheckBox {
+    color: #d8d8d8;
+    font-size: 10pt;
+    spacing: 10px;
+    padding: 4px 0;
+    background: transparent;
+}
+
+QCheckBox:hover {
+    color: #f0f0f0;
+}
+
+QCheckBox:disabled {
+    color: #7a7a7a;
+}
+
+QCheckBox::indicator {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    border: 1px solid #3a3a3a;
+    background-color: #0f0f0f;
+}
+
+QCheckBox::indicator:hover {
+    border-color: #555555;
+    background-color: #161616;
+}
+
+QCheckBox::indicator:checked {
+    background-color: #3a3a3a;
+    border-color: #5a5a5a;
+    /* SVG-галочка в data-URI */
+    image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' d='M3.5 8.5l3 3 6-6.5'/></svg>");
+}
+
+QCheckBox::indicator:checked:hover {
+    background-color: #4a4a4a;
+    border-color: #6a6a6a;
+}
+
+QCheckBox::indicator:disabled {
+    border-color: #232323;
+    background-color: #0d0d0d;
+}
+
+/* =========================================================
+   QSplitter — разделитель формы и предпросмотра
+   ========================================================= */
+
+QSplitter::handle {
+    background-color: #131313;
+}
+
+QSplitter::handle:horizontal {
+    width: 6px;
+}
+
+QSplitter::handle:hover {
+    background-color: #1f1f1f;
+}
+
+/* =========================================================
+   QScrollArea — скролл формы
+   ========================================================= */
+
+QScrollArea {
+    border: none;
+    background: transparent;
+}
+
+QScrollArea > QWidget > QWidget {
+    background: transparent;
+}
+
+/* Скроллбар внутри QScrollArea формы */
+QScrollArea QScrollBar:vertical {
+    background: transparent;
+    width: 10px;
+    margin: 0;
+}
+
+QScrollArea QScrollBar::handle:vertical {
+    background-color: #2a2a2a;
+    border-radius: 5px;
+    min-height: 24px;
+}
+
+QScrollArea QScrollBar::handle:vertical:hover {
+    background-color: #3f3f3f;
+}
+
+QScrollArea QScrollBar::add-line:vertical,
+QScrollArea QScrollBar::sub-line:vertical,
+QScrollArea QScrollBar::add-page:vertical,
+QScrollArea QScrollBar::sub-page:vertical {
+    background: transparent;
+    height: 0;
+    border: none;
+}
+
+/* =========================================================
+   QPushButton — кнопки диалога
+   ========================================================= */
+
+QPushButton {
+    background-color: #1f1f1f;
+    color: #ffffff;
+    border: 1px solid #2f2f2f;
+    border-radius: 6px;
+    padding: 8px 18px;
+    font-size: 10pt;
+    min-height: 20px;
+}
+
+QPushButton:hover {
+    background-color: #2a2a2a;
+}
+
+QPushButton:pressed {
+    background-color: #181818;
+}
+
+QPushButton#PrimaryButton {
+    background-color: #2b2b2b;
+    border: 1px solid #454545;
+    color: #ffffff;
+    font-weight: 600;
+}
+
+QPushButton#PrimaryButton:hover {
+    background-color: #363636;
+    border-color: #555555;
+}
+
+QPushButton#PrimaryButton:pressed {
+    background-color: #222222;
+}
+
+QPushButton#SecondaryButton {
+    background-color: transparent;
+    border: 1px solid #2a2a2a;
+    color: #b8b8b8;
+}
+
+QPushButton#SecondaryButton:hover {
+    background-color: #171717;
+    border-color: #3a3a3a;
+    color: #e5e5e5;
+}
+
+/* =========================================================
+   QDialogButtonBox — контейнер кнопок
+   ========================================================= */
+
+QDialogButtonBox {
+    background: transparent;
+}

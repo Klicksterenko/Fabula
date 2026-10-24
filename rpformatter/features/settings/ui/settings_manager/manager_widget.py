@@ -21,6 +21,14 @@
 (:attr:`_form_snapshots`). При сохранении данные пишутся в
 ``settings_prompts.json`` через
 :meth:`~rpformatter.core.stores.settings_prompts_store.SettingsPromptsStore.save`.
+
+**Сигнал :attr:`prompt_builder_requested`.** Эмитится после создания
+нового сеттинга через кнопку «+». Главное окно подписано на этот
+сигнал и открывает :class:`~rpformatter.features.prompt_builder.ui.dialog.PromptBuilderDialog`.
+Сам виджет не знает про prompt builder и про
+:class:`~rpformatter.features.editor.ui.output_editor.OutputEditor` —
+это осознанное разделение слоёв: ``SettingsManagerWidget`` остаётся
+переиспользуемым в embedded-режиме, где ни того, ни другого нет.
 """
 
 from __future__ import annotations
@@ -61,6 +69,20 @@ class SettingsManagerWidget(QWidget):
 
     Эмитится после сохранения, когда меняется список. Главное окно
     по этому сигналу переключает приложение на новый сеттинг.
+    """
+
+    prompt_builder_requested = Signal(str)
+    """Запрошено создание промпта для нового сеттинга.
+
+    Аргумент — ``entry_id`` только что созданного сеттинга. Эмитится
+    из :meth:`_add_entry` после того, как список и форма обновлены
+    на новый сеттинг. Главное окно подписано на этот сигнал и
+    открывает :class:`~rpformatter.features.prompt_builder.ui.dialog.PromptBuilderDialog`.
+
+    В embedded-режиме (внутри ``AppPreferencesDialog``) сигнал
+    должен быть проброшен наружу — см. документацию
+    ``AppPreferencesDialog``. Если проброс не сделан, диалог не
+    откроется; создание сеттинга при этом работает как обычно.
     """
 
     def __init__(
@@ -721,7 +743,10 @@ class SettingsManagerWidget(QWidget):
 
         Имя генерируется как «Новый сеттинг», «Новый сеттинг 2»,
         «Новый сеттинг 3» — до первого свободного. После добавления
-        список перестраивается с выбором нового сеттинга.
+        список перестраивается с выбором нового сеттинга, а затем
+        эмитится :attr:`prompt_builder_requested` — главное окно
+        откроет :class:`~rpformatter.features.prompt_builder.ui.dialog.PromptBuilderDialog`
+        для нового сеттинга.
         """
         if not self._confirm_discard_if_dirty():
             return
@@ -737,6 +762,7 @@ class SettingsManagerWidget(QWidget):
         self._entries.append(entry)
         self._mark_dirty()
         self._rebuild_list(select_id=entry.entry_id)
+        self.prompt_builder_requested.emit(entry.entry_id)
 
     def _duplicate_entry(self) -> None:
         """Дублирует текущий сеттинг.

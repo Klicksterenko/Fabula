@@ -5,9 +5,6 @@
 - :class:`~rpformatter.features.settings.ui.dialogs.app_preferences_dialog.AppPreferencesDialog`
   — единая панель настроек приложения с вкладками (внешний вид, звук,
   редактор, типографика, DeepSeek, горячие клавиши, сеттинги).
-- :class:`~rpformatter.features.settings.ui.dialogs.settings_manager_dialog.SettingsManagerDialog`
-  — отдельное окно управления сеттингами (используется вне панели
-  настроек, например из главного меню).
 - :class:`~rpformatter.features.settings.ui.dialogs.lore_character_dialog.LoreCharacterDialog`
   — карточка персонажа лорбука.
 - :class:`~rpformatter.features.settings.ui.dialogs.story_note_dialog.StoryNoteDialog`
@@ -22,12 +19,10 @@
 
 from .app_preferences_dialog import AppPreferencesDialog
 from .lore_character_dialog import LoreCharacterDialog
-from .settings_manager_dialog import SettingsManagerDialog
 from .story_note_dialog import StoryNoteDialog
 
 __all__ = [
     "AppPreferencesDialog",
     "LoreCharacterDialog",
-    "SettingsManagerDialog",
     "StoryNoteDialog",
 ]
