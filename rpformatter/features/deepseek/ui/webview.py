@@ -1,13 +1,19 @@
 """Встроенный WebView DeepSeek с постоянным профилем и мостом.
 
 :class:`DeepSeekWebContainer` — публичное лицо всей фичи. Снаружи с
-ним работают четыре метода: :meth:`~DeepSeekWebContainer.navigate`,
-:meth:`~DeepSeekWebContainer.apply_preferences`,
-:meth:`~DeepSeekWebContainer.send_text`,
-:meth:`~DeepSeekWebContainer.regenerate_response`. Плюс
-:meth:`~DeepSeekWebContainer.open_devtools` для отладки.
+ним работают методы:
 
-Внутри контейнер склеивает шесть сервисов фичи:
+- :meth:`~DeepSeekWebContainer.navigate` — переход в чат.
+- :meth:`~DeepSeekWebContainer.apply_preferences` — зум и шрифт.
+- :meth:`~DeepSeekWebContainer.send_text` — отправка игрового
+  сообщения.
+- :meth:`~DeepSeekWebContainer.regenerate_response` —
+  перегенерация.
+- :meth:`~DeepSeekWebContainer.set_inter_response_policy` — политика
+  реакции на межответные повторы.
+- :meth:`~DeepSeekWebContainer.open_devtools` — отладка.
+
+Внутри контейнер склеивает сервисы фичи:
 
 - :func:`~rpformatter.features.deepseek.services.web_profile.create_deepseek_profile`
   — постоянный профиль с cookies.
@@ -21,6 +27,27 @@
   — отправка текста в чат.
 - :class:`~rpformatter.features.deepseek.services.regenerate_clicker.RegenerateClicker`
   — перегенерация через поиск иконки.
+- :class:`~rpformatter.features.deepseek.services.repetition_guard.RepetitionGuard`
+  — детектор зацикливания внутри одного ответа.
+- :class:`~rpformatter.features.deepseek.services.inter_response_guard.InterResponseGuard`
+  — детектор повторов между разными ответами.
+
+**Про защиту от повторов.** Работают два независимых механизма:
+``RepetitionGuard`` ловит зацикливание внутри одного текущего ответа
+(например, когда модель пишет одно и то же предложение 5 раз подряд).
+``InterResponseGuard`` ловит ситуацию, когда модель повторяет фрагмент
+из *предыдущих* ответов. Для второго механизма приложение собирает
+N-граммы (последовательности из 8 слов) всех прошлых ответов и
+проверяет на лету, не появилась ли такая же N-грамма в новом тексте.
+
+**Про межответную политику.** Если ``InterResponseGuard`` нашёл
+повтор, срабатывает :attr:`_inter_repetition_policy`:
+
+- ``"off"`` — игнорировать (для отладки).
+- ``"regenerate"`` — остановить генерацию и нажать «Regenerate».
+- ``"warn"`` — остановить генерацию и запомнить предупреждение.
+  При следующем :meth:`send_text` блок ``[ Warning: ... ]`` будет
+  добавлен в начало сообщения пользователя.
 
 Жизненный цикл страницы: при первой загрузке (``loadFinished``) мост
 устанавливается, JS-скрипты инъецируются, применяется размер шрифта.
@@ -38,6 +65,7 @@ from PySide6.QtWidgets import QMainWindow, QVBoxLayout, QWidget
 from rpformatter.app.theme import CHAT_QSS
 from ..domain.resources import js_dir, regenerate_template_path
 from ..services.bridge_installer import install_bridge
+from ..services.inter_response_guard import InterResponseGuard
 from ..services.js_loader import JsLoader
 from ..services.regenerate_clicker import RegenerateClicker
 from ..services.repetition_guard import RepetitionGuard
@@ -49,11 +77,10 @@ from ..services.world_state_bridge import WorldStateBridge
 class DeepSeekWebContainer(QWidget):
     """Встроенный WebView для DeepSeek с постоянным профилем.
 
-    Виджет не имеет собственной логики — только склеивает профиль,
-    мост, загрузчик скриптов и два сервиса (отправка и регенерация).
-    Всё, что можно вынести в отдельный модуль, вынесено: контейнер
-    остаётся читаемым и меняется только при добавлении нового
-    сервиса.
+    Виджет не имеет собственной бизнес-логики — только склеивает
+    профиль, мост, загрузчик скриптов и сервисы. Всё, что можно
+    вынести в отдельный модуль, вынесено: контейнер остаётся
+    читаемым и меняется только при добавлении нового сервиса.
     """
 
     def __init__(self, parent: QWidget | None = None):
@@ -115,6 +142,8 @@ class DeepSeekWebContainer(QWidget):
             window_size=120, ngram_size=3, threshold=5,
             ttr_window=60, ttr_threshold=0.28,
         )
+        self._inter_guard = InterResponseGuard(min_words=8)
+
         self._bridge.textStreamReceived.connect(self._on_text_stream)
         self._bridge.reasoningStreamReceived.connect(self._on_reasoning_stream)
 
@@ -125,6 +154,11 @@ class DeepSeekWebContainer(QWidget):
         # Auto-nudge (conflict anchor). 0 — выключено.
         self._auto_nudge_interval = 0
         self._messages_since_nudge = 0
+
+        # Межответная проверка
+        self._last_content_text: str = ""
+        self._inter_repetition_policy: str = "warn"  # "off" | "regenerate" | "warn"
+        self._pending_warning: str = ""
 
     # ------------------------------ жизненный цикл страницы
 
@@ -162,11 +196,11 @@ class DeepSeekWebContainer(QWidget):
     # ------------------------------ публичный API
 
     def navigate(self, url: str | QUrl) -> None:
-        """Переходит на указанный URL.
+        """Переходит на указанный URL и начинает новую сессию.
 
-        Игнорирует пустой URL — это защита от случайного вызова без
-        валидного адреса (например, когда у сеттинга не задан чат и
-        по какой-то причине не подставился URL по умолчанию).
+        Сбрасывает накопленную историю повторов, чтобы новый чат
+        начинался с чистого листа. Игнорирует пустой URL — это защита
+        от случайного вызова без валидного адреса.
 
         Args:
             url: Адрес чата DeepSeek как строка или
@@ -176,6 +210,12 @@ class DeepSeekWebContainer(QWidget):
         if qurl.isEmpty():
             return
         self._last_url = qurl
+
+        # При переходе на новый чат полностью очищаем историю
+        self._inter_guard = InterResponseGuard(min_words=8)
+        self._last_content_text = ""
+        self._pending_warning = ""
+
         self.web_view.load(qurl)
 
     def apply_preferences(self, prefs) -> None:
@@ -192,15 +232,28 @@ class DeepSeekWebContainer(QWidget):
         self._apply_web_font_size()
 
     def send_text(self, text: str, callback=None) -> None:
-        """Отправляет текст в чат DeepSeek.
+        """Отправляет текст в чат DeepSeek, добавляя отложенное предупреждение.
 
-        Делегирует в
-        :class:`~rpformatter.features.deepseek.services.text_sender.TextSender`.
+        Если в прошлой генерации сработал ``InterResponseGuard`` в
+        режиме ``warn``, в начало текста добавляется блок
+        ``[ Warning: ... ]``. После отправки предупреждение очищается.
+
+        Перед отправкой предыдущий ответ (если он был) индексируется
+        в ``InterResponseGuard`` для поиска будущих повторов.
 
         Args:
             text: Текст для отправки.
             callback: Функция ``callback(success: bool)`` или ``None``.
         """
+        if self._pending_warning:
+            text = self._pending_warning + "\n\n" + text
+            self._pending_warning = ""
+
+        # Добавляем предыдущий ответ в историю (индексируем его N-граммы)
+        if self._last_content_text:
+            self._inter_guard.add_to_history(self._last_content_text)
+            self._last_content_text = ""
+
         self._guard.reset()
         self._text_sender.send(text, callback)
 
@@ -214,6 +267,21 @@ class DeepSeekWebContainer(QWidget):
             callback: Функция ``callback(success: bool)`` или ``None``.
         """
         self._regenerate.regenerate(callback)
+
+    def set_inter_response_policy(self, policy: str) -> None:
+        """Устанавливает политику реакции на межответные повторы.
+
+        Args:
+            policy: "off" — игнорировать, "regenerate" — остановить и
+                перегенерировать, "warn" — остановить и добавить
+                предупреждение в следующее сообщение.
+
+        Raises:
+            ValueError: Если передан неизвестный тип политики.
+        """
+        if policy not in ("off", "regenerate", "warn"):
+            raise ValueError(f"Unknown policy: {policy}")
+        self._inter_repetition_policy = policy
 
     def open_devtools(self) -> None:
         """Открывает Web Inspector в отдельном окне.
@@ -243,9 +311,30 @@ class DeepSeekWebContainer(QWidget):
     # ------------------------------ обработка потоков
 
     def _on_text_stream(self, text: str) -> None:
-        """Content-поток: обычный ответ модели."""
+        """Content-поток: обычный ответ модели.
+
+        Помимо проверки на зацикливание, метод обновляет
+        ``_last_content_text`` и запускает проверку на межответные
+        повторы. Если ``InterResponseGuard`` находит совпадение с
+        предыдущими ответами — срабатывает
+        :meth:`_handle_inter_response_repetition`.
+
+        Args:
+            text: Полный текущий текст последнего сообщения модели.
+        """
         if self._loop_handling_in_progress:
             return
+
+        self._last_content_text = text
+
+        # 1. Межответная проверка (быстрая, по N-граммам)
+        if self._inter_repetition_policy != "off":
+            match = self._inter_guard.check(text)
+            if match:
+                self._handle_inter_response_repetition(match)
+                return
+
+        # 2. Внутриответная проверка (зацикливание)
         if self._guard.process_new_text(text):
             self._handle_loop("content", self._guard.last_trigger)
 
@@ -255,6 +344,36 @@ class DeepSeekWebContainer(QWidget):
             return
         if self._reasoning_guard.process_new_text(text):
             self._handle_loop("reasoning", self._reasoning_guard.last_trigger)
+
+    def _handle_inter_response_repetition(self, match) -> None:
+        """Реакция на межответный повтор.
+
+        Останавливает генерацию и в зависимости от политики:
+        - "regenerate": запускает перегенерацию.
+        - "warn": сохраняет предупреждение для следующего сообщения.
+        """
+        if self._loop_handling_in_progress:
+            return
+
+        self._loop_handling_in_progress = True
+        self._recovery_attempts += 1
+        print(
+            f"[RP Guard] Inter-response repetition detected: "
+            f"{match.word_count} words matched -> '{match.matched_text}'"
+        )
+
+        self._stop_generation()
+
+        if self._inter_repetition_policy == "regenerate":
+            QTimer.singleShot(700, self._attempt_regenerate)
+        else:  # "warn"
+            self._pending_warning = (
+                f"[ Warning: в твоём предыдущем ответе обнаружен дословный "
+                f"повтор фрагмента ({match.word_count} слов) из более "
+                f"раннего ответа. Избегай повторений, перефразируй или "
+                f"продвинь сюжет вперёд. ]"
+            )
+            QTimer.singleShot(2000, self._end_recovery)
 
     def _handle_loop(self, source: str, details: dict | None) -> None:
         """Реакция на обнаруженное зацикливание.
@@ -279,11 +398,15 @@ class DeepSeekWebContainer(QWidget):
             QTimer.singleShot(700, self._attempt_regenerate)
 
     def _attempt_regenerate(self) -> None:
+        """Сбрасывает состояние guard'ов и запускает перегенерацию."""
         self._guard.reset()
         self._reasoning_guard.reset()
+        self._inter_guard.reset_current()
+        self._last_content_text = ""
         self._regenerate.regenerate(callback=self._on_regen_result)
 
     def _on_regen_result(self, success: bool) -> None:
+        """Колбэк после попытки клика по кнопке регенерации."""
         if success:
             print("[RP Guard] Regeneration triggered")
             QTimer.singleShot(3500, self._end_recovery)
@@ -292,17 +415,22 @@ class DeepSeekWebContainer(QWidget):
             self._escalate_to_correction()
 
     def _escalate_to_correction(self) -> None:
+        """Сбрасывает состояние guard'ов и отправляет OOC-коррекцию."""
         self._guard.reset()
         self._reasoning_guard.reset()
+        self._inter_guard.reset_current()
+        self._last_content_text = ""
         self._inject_correction_prompt()
         QTimer.singleShot(2500, self._end_recovery)
 
     def _end_recovery(self) -> None:
+        """Завершает цикл восстановления и запускает таймер сброса счётчика."""
         self._loop_handling_in_progress = False
         # Через 15 секунд тишины счётчик попыток сбрасывается.
         QTimer.singleShot(15000, self._reset_recovery_counter)
 
     def _reset_recovery_counter(self) -> None:
+        """Сбрасывает счётчик попыток восстановления, если нет активного процесса."""
         if not self._loop_handling_in_progress:
             self._recovery_attempts = 0
 
@@ -319,19 +447,21 @@ class DeepSeekWebContainer(QWidget):
     )
 
     def _inject_correction_prompt(self) -> None:
+        """Отправляет коррекционный OOC-промпт в чат."""
         print("[RP Guard] Injecting correction prompt")
         self._text_sender.send(
             self._CORRECTION_PROMPT, callback=self._on_correction_sent
         )
 
     def _on_correction_sent(self, success: bool) -> None:
+        """Логирует результат отправки коррекционного промпта."""
         if success:
             print("[RP Guard] Correction prompt sent")
         else:
             print("[RP Guard] Correction prompt failed to send")
 
     def _auto_regenerate(self) -> None:
-        """Запускает перегенерацию ответа."""
+        """Запускает перегенерацию ответа (вспомогательный метод)."""
         print("[RP Guard] Запуск перегенерации...")
         self._regenerate.regenerate(callback=self._on_regeneration_done)
 
@@ -400,6 +530,7 @@ class DeepSeekWebContainer(QWidget):
         self._messages_since_nudge = 0
 
     def _maybe_auto_nudge(self) -> None:
+        """Проверяет, не пора ли вставить авто-напоминание о конфликте."""
         if self._auto_nudge_interval <= 0:
             return
         self._messages_since_nudge += 1
