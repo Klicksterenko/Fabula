@@ -3,10 +3,6 @@ QDialog {
     color: #f5f5f5;
 }
 
-QWidget {
-    background: #090909;
-}
-
 QTabWidget::pane {
     border: none;
     border-radius: 0;
@@ -567,12 +563,6 @@ QDateEdit:focus,
 QComboBox:focus {
     border-color: #5a5a5a;
     background-color: #131313;
-}
-
-/* Placeholder — приглушённый, не выбивается */
-QLineEdit::placeholder,
-QPlainTextEdit::placeholder {
-    color: #5a5a5a;
 }
 
 /* Отключаем 16pt из base.qss для этого диалога */

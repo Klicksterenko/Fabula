@@ -133,7 +133,6 @@ class CharacterEditorDialog(QDialog):
         каждой — 360 px, начальное распределение — поровну.
         """
         clothing_tab = QWidget()
-        clothing_tab.setStyleSheet(CHARACTER_EDITOR_DIALOG_QSS)
         clothing_layout = QVBoxLayout(clothing_tab)
         clothing_layout.setContentsMargins(18, 18, 18, 18)
         clothing_layout.setSpacing(16)

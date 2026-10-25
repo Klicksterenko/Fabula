@@ -85,7 +85,7 @@ SETTINGS_POPUP_QSS = _load_qss("settings_popup.qss")
 SETTINGS_DIALOG_QSS = _load_qss("settings_dialog.qss")
 """Стили редактора сеттингов."""
 
-CHARACTER_EDITOR_DIALOG_QSS = _load_qss("character_editor.qss")
+CHARACTER_EDITOR_DIALOG_QSS = _load_qss("character_editor_dialog.qss")
 """Стили редактора персонажа."""
 
 ITEM_EDITOR_DIALOG_QSS = _load_qss("item_editor_dialog.qss")
