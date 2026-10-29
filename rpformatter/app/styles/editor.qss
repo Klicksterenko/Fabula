@@ -22,6 +22,8 @@ QTextEdit#rp_output {
     color: #f5f5f5;
     border: 1px solid #2c2c2c;
     padding: 10px;
+    font-family: "Ysabeau", "Lora", serif;
+    font-weight: 500;
 }
 
 QWidget#rp_editor_toolbar {

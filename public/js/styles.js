@@ -7,6 +7,8 @@
     const darkStyle = document.createElement('style');
     darkStyle.id = 'deepseek-ultra-dark-textarea';
     darkStyle.textContent = `
+        @import url('https://fonts.googleapis.com/css2?family=Ysabeau:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap');
+
         :root,
         html,
         body,
@@ -34,11 +36,12 @@
             --dsr-input-border: ${inputBorder} !important;
 
             --custom-font-size: 18px;
-            --custom-line-height: 1.4;
+            --custom-line-height: 1.6; /* Увеличили с 1.4 для комфортного чтения */
+            --custom-font-family: "Ysabeau", "Bahnschrift", sans-serif;
         }
 
         * {
-            font-family: Bahnschrift;
+            font-family: var(--custom-font-family);
         }
 
         .ds-virtual-list-items {
@@ -103,11 +106,16 @@
                 .ds-textarea,
                 .ds-input,
                 [data-ds-dark-theme] textarea,
-                .d72636e2 textarea {                     /* если обёртка та же */
+                .d72636e2 textarea {
                     background-color: ${inputBg} !important;
                     background: ${inputBg} !important;
                     border-color: ${inputBorder} !important;
                     color: ${textColor} !important;
+
+                    font-family: var(--custom-font-family) !important;
+                    font-size: 17px !important;
+                    line-height: 1.5 !important;
+                    letter-spacing: 0.3px !important;
                 }
 
                 /* Фокусное состояние */
@@ -332,6 +340,7 @@
             el.style.setProperty('background', inputBg, 'important');
             el.style.setProperty('color', textColor, 'important');
             el.style.setProperty('border-color', inputBorder, 'important');
+            el.style.setProperty('font-family', '"Ysabeau", "Bahnschrift", sans-serif', 'important');
         }
     }
 

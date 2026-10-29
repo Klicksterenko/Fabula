@@ -1,10 +1,9 @@
 """Точка входа: запуск приложения Role Play Formatter."""
-import os
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QCoreApplication, QStandardPaths
-from PySide6.QtGui import QIcon
+from PySide6.QtCore import QCoreApplication
+from PySide6.QtGui import QIcon, QFontDatabase
 from PySide6.QtWidgets import QApplication
 
 from rpformatter.app.window import RPFormatterWindow
@@ -32,6 +31,19 @@ if __name__ == "__main__":
         app.setWindowIcon(QIcon(str(ico_path)))
     else:
         print(f"Иконка не найдена: {ico_path}")
+
+    # Пытаемся загрузить шрифт из public (dev) или из корня (exe)
+    font_path = resource_path("public/fonts/Ysabeau-Regular.ttf")
+    if not font_path.exists():
+        font_path = resource_path("theater.ico")
+    if font_path.exists():
+        font_id = QFontDatabase.addApplicationFont(str(font_path))
+        if font_id != -1:
+            families = QFontDatabase.applicationFontFamilies(font_id)
+            if families:
+                print(f"Шрифт загружен: {families[0]}")
+    else:
+        print(f"Иконка не найдена: {font_path}")
 
     QCoreApplication.setOrganizationName("Fabula")
     QCoreApplication.setApplicationName("Fabula")

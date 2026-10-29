@@ -81,6 +81,7 @@ class LoreCharacter:
 
     notes: str = ""
     is_player_character: bool = False
+    avatar_url: str = ""
 
     @property
     def full_name(self) -> str:
@@ -101,6 +102,7 @@ class LoreCharacter:
             "gender": self.gender.strip(),
             "notes": self.notes,
             "is_player_character": bool(self.is_player_character),
+            "avatar_url": self.avatar_url,
         }
 
     @classmethod
@@ -117,6 +119,7 @@ class LoreCharacter:
             gender=str(data.get("gender", "") or "").strip(),
             notes=str(data.get("notes", "") or ""),
             is_player_character=bool(data.get("is_player_character", False)),
+            avatar_url=data.get("avatar_url", ""),
         )
 
 

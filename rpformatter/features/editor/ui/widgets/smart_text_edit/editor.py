@@ -28,8 +28,8 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QTextCursor, QTextDocumentFragment
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QTextCursor, QTextDocumentFragment, QTextBlockFormat
 from PySide6.QtWidgets import QTextEdit
 
 from rpformatter.features.editor.domain import autopairs
@@ -65,8 +65,6 @@ class SmartTextEdit(QTextEdit):
     """Минимальный размер шрифта, до которого можно уменьшить."""
     _FONT_MAX_PT = 48
     """Максимальный размер шрифта, до которого можно увеличить."""
-    _LANG_CHECK_DELAY_MS = 1000
-    """Пауза после последнего нажатия перед запуском проверки, мс."""
 
     def __init__(self, parent=None):
         """Создаёт редактор со всеми вложенными подсистемами.
@@ -87,12 +85,26 @@ class SmartTextEdit(QTextEdit):
         self._language_checker = LanguageCheckerManager(self)
         self._language_checker.errors_ready.connect(self._on_language_errors)
 
-        self._typing_timer = QTimer(self)
-        self._typing_timer.setSingleShot(True)
-        self._typing_timer.setInterval(self._LANG_CHECK_DELAY_MS)
-        self._typing_timer.timeout.connect(self._on_typing_pause)
+    def setPlainText(self, text: str) -> None:
+        """Переопределяем, чтобы применять интервал после загрузки текста."""
+        super().setPlainText(text)
+        self._set_line_spacing(.9)
 
-        self.textChanged.connect(self._typing_timer.start)
+    def _set_line_spacing(self, factor: float = 1.5):
+        """Устанавливает межстрочный интервал для всего документа."""
+        block_format = QTextBlockFormat()
+
+        # Исправление: первый аргумент должен быть float, второй — int
+        block_format.setLineHeight(
+            float(factor * 100),
+            1
+        )
+
+        cursor = self.textCursor()
+        cursor.select(QTextCursor.SelectionType.Document)
+        cursor.mergeBlockFormat(block_format)
+        cursor.clearSelection()
+        self.setTextCursor(cursor)
 
     # -------------------- звук
 

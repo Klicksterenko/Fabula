@@ -6,6 +6,10 @@
 :class:`~rpformatter.core.stores.settings_prompts_store.LoreCharacter`
 с заполненными полями.
 
+Помимо текстовых данных, карточка позволяет задать ссылку на аватар
+персонажа. Эта ссылка передается в WebView DeepSeek и используется
+JS-скриптом для отображения картинки рядом с репликами персонажа.
+
 Диалог не зависит от конкретного сеттинга: он работает с одним
 персонажем. Привязка к сеттингу — задача вызывающего кода.
 """
@@ -30,15 +34,15 @@ from PySide6.QtWidgets import (
 from rpformatter.app.theme import CHARACTER_EDITOR_DIALOG_QSS
 from rpformatter.core.stores.settings_prompts_store import LoreCharacter
 
-# Сентинел для "дата не указана". Значение выбрано достаточно ранним, чтобы
-# реальные даты рождения (19-20 век) в него не попали, но QDateEdit его понимал.
-_EMPTY_DATE = QDate(1800, 1, 1)
+# Сентинел для "дата не указана". Значение выбрано достаточно ранним,
+# чтобы покрыть любые исторические или фэнтезийные сеттинги (вплоть до 1000 года).
+_EMPTY_DATE = QDate(1000, 1, 1)
 """Сентинел для «дата не указана».
 
 :class:`~PySide6.QtWidgets.QDateEdit` не поддерживает пустое значение
-напрямую, поэтому приходится использовать магическую дату. 1800 год
-достаточно ранний, чтобы реальные даты рождения персонажей в него
-не попадали, но всё ещё валидный для QDateEdit.
+напрямую, поэтому приходится использовать магическую дату. 1000 год
+достаточно ранний, чтобы покрыть почти любые исторические сеттинги, 
+но всё ещё валидный для QDateEdit.
 
 Когда пользователь выбирает :data:`_EMPTY_DATE` — это трактуется
 как «дата не указана» и сохраняется пустой строкой в поле
@@ -47,7 +51,7 @@ _EMPTY_DATE = QDate(1800, 1, 1)
 
 
 class LoreCharacterDialog(QDialog):
-    """Карточка одного персонажа лорбука: имя, дата, пол, заметки, флаг ПК.
+    """Карточка одного персонажа лорбука: имя, дата, пол, аватар, заметки.
 
     Поля:
 
@@ -57,6 +61,8 @@ class LoreCharacterDialog(QDialog):
       значения через :data:`_EMPTY_DATE`.
     - **Пол** — выпадающий список с четырьмя вариантами, включая
       «Не указан».
+    - **Ссылка на аватар** — URL картинки, которая будет отображаться
+      в WebView DeepSeek рядом с сообщениями этого персонажа.
     - **Управляемый персонаж** — флаг, попадает в
       :attr:`LoreCharacter.is_player_character`.
     - **Заметки** — многострочное текстовое поле.
@@ -79,7 +85,7 @@ class LoreCharacterDialog(QDialog):
             "Персонаж" if character is None else f"Персонаж — {character.full_name}"
         )
         self.setMinimumWidth(560)
-        self.resize(640, 620)
+        self.resize(640, 680)
         self.setStyleSheet(CHARACTER_EDITOR_DIALOG_QSS)
 
         self._setup_ui()
@@ -92,7 +98,7 @@ class LoreCharacterDialog(QDialog):
         Раскладка сверху вниз:
 
         1. Заголовок «Карточка персонажа» с акцентной линией.
-        2. Сетка 2×2: имя/фамилия, дата/пол.
+        2. Сетка 2×N: имя/фамилия, дата/пол, ссылка на аватар.
         3. Чекбокс «Управляемый персонаж».
         4. Разделитель и заголовок секции «Заметки».
         5. Многострочное поле заметок.
@@ -115,7 +121,7 @@ class LoreCharacterDialog(QDialog):
 
         root.addSpacing(2)
 
-        # ----- Сетка 2x2: имя/фамилия, дата/пол -----
+        # ----- Сетка: имя/фамилия, дата/пол, аватар -----
         grid = QGridLayout()
         grid.setHorizontalSpacing(16)
         grid.setVerticalSpacing(14)
@@ -140,9 +146,12 @@ class LoreCharacterDialog(QDialog):
         self.birth_date_edit = QDateEdit()
         self.birth_date_edit.setCalendarPopup(True)
         self.birth_date_edit.setDisplayFormat("yyyy-MM-dd")
+
+        # Устанавливаем минимальную дату из сентинела
         self.birth_date_edit.setMinimumDate(_EMPTY_DATE)
         self.birth_date_edit.setSpecialValueText("— не указана")
         self.birth_date_edit.setDate(_EMPTY_DATE)
+
         grid.addWidget(field_label("ДАТА РОЖДЕНИЯ"), 2, 0)
         grid.addWidget(self.birth_date_edit, 3, 0)
 
@@ -153,6 +162,11 @@ class LoreCharacterDialog(QDialog):
         self.gender_combo.addItem("Другой", "other")
         grid.addWidget(field_label("ПОЛ"), 2, 1)
         grid.addWidget(self.gender_combo, 3, 1)
+
+        self.avatar_url_edit = QLineEdit()
+        self.avatar_url_edit.setPlaceholderText("https://example.com/avatar.jpg")
+        grid.addWidget(field_label("ССЫЛКА НА АВАТАР"), 4, 0, 1, 2)
+        grid.addWidget(self.avatar_url_edit, 5, 0, 1, 2)
 
         root.addLayout(grid)
 
@@ -180,7 +194,7 @@ class LoreCharacterDialog(QDialog):
         self.notes_edit.setPlaceholderText(
             "Биография, характер, связи, цели, важные детали…"
         )
-        self.notes_edit.setMinimumHeight(180)
+        self.notes_edit.setMinimumHeight(160)
         root.addWidget(self.notes_edit, stretch=1)
 
         # ----- Кнопки -----
@@ -209,6 +223,10 @@ class LoreCharacterDialog(QDialog):
         Дата парсится из ISO-строки. Если строка пустая или невалидная,
         поле показывает :data:`_EMPTY_DATE` (то есть «не указана»).
 
+        Ссылка на аватар читается через ``getattr`` для обратной
+        совместимости со старыми сохранениями, где этого поля
+        ещё не было.
+
         Args:
             c: Персонаж для редактирования.
         """
@@ -224,6 +242,7 @@ class LoreCharacterDialog(QDialog):
         idx = self.gender_combo.findData(c.gender)
         self.gender_combo.setCurrentIndex(idx if idx >= 0 else 0)
 
+        self.avatar_url_edit.setText(getattr(c, "avatar_url", ""))
         self.is_player_check.setChecked(bool(c.is_player_character))
         self.notes_edit.setPlainText(c.notes)
 
@@ -234,7 +253,7 @@ class LoreCharacterDialog(QDialog):
         быть непустым. Если оба пустые — показывает предупреждение и
         не закрывается.
 
-        Всё остальное (дата, пол, заметки) может быть пустым —
+        Всё остальное (дата, пол, аватар, заметки) может быть пустым —
         персонажа можно создать даже без этих данных.
         """
         if not self.first_name_edit.text().strip() and not self.last_name_edit.text().strip():
@@ -251,8 +270,8 @@ class LoreCharacterDialog(QDialog):
         выбрано :data:`_EMPTY_DATE` — сохраняется пустая строка
         (то есть «дата не указана»).
 
-        Строковые поля (имя, фамилия) обрезаются по краям. Заметки
-        не обрезаются — форматирование внутри заметок смысловое.
+        Строковые поля (имя, фамилия, аватар) обрезаются по краям.
+        Заметки не обрезаются — форматирование внутри заметок смысловое.
 
         Returns:
             Готовый объект
@@ -268,4 +287,5 @@ class LoreCharacterDialog(QDialog):
             gender=str(self.gender_combo.currentData() or ""),
             notes=self.notes_edit.toPlainText(),
             is_player_character=self.is_player_check.isChecked(),
+            avatar_url=self.avatar_url_edit.text().strip(),
         )

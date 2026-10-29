@@ -224,6 +224,7 @@ class RPFormatterWindow(QMainWindow):
         # --- Применяем настройки и открываем чат
         self._apply_all_preferences(update_toolbar_defaults=True)
         self._navigate_deepseek()
+        self._push_avatars_to_webview()
 
         self.output_editor.setFocus()
 
@@ -357,6 +358,7 @@ class RPFormatterWindow(QMainWindow):
         if title != self.current_prompt_key:
             self._on_prompt_changed(title)
 
+
     def _on_editor_font_size_changed(self, point_size: int) -> None:
         """Сохраняет новый размер шрифта редактора из Ctrl+Wheel.
 
@@ -434,6 +436,7 @@ class RPFormatterWindow(QMainWindow):
         self.output_editor.set_context(current_char, self.warning_prompt)
         self.output_editor.set_prompt_key(new_key)
         self._navigate_deepseek()
+        self._push_avatars_to_webview()
 
     def _apply_settings_store(self, store: SettingsPromptsStore) -> None:
         """Считывает сеттинги из хранилища в локальные поля окна.
@@ -479,12 +482,11 @@ class RPFormatterWindow(QMainWindow):
         if key not in self.setting_titles:
             key = next(iter(self.setting_titles))
 
-        # Обновляем комбобокс, но переключение — на усмотрение
-        # _on_setting_activated (пришло ли событие от диалога).
+        # Обновляем комбобокс, но переключение — на усмотрение _on_setting_activated (пришло ли событие от диалога).
         self.editor_panel.refresh_settings_titles(self.setting_titles, select_key=key)
+        self._push_avatars_to_webview()
 
-        # Если ключ остался тем же — обновим контекст: мета/warning
-        # могли измениться.
+        # Если ключ остался тем же — обновим контекст: мета/warning могли измениться.
         if key == self.current_prompt_key:
             self.warning_prompt = self.warning_prompts.get(key, "")
             current_char = self.characters_panel.get_current_character()
@@ -626,6 +628,21 @@ class RPFormatterWindow(QMainWindow):
         """
         if hasattr(self, "deepseek"):
             self.deepseek.regenerate_response()
+
+    def _push_avatars_to_webview(self) -> None:
+        """Собирает URL аватаров из лорбука текущего сеттинга и передает их в JS."""
+        entry = self._settings_store.find_entry_by_title(self.current_prompt_key)
+        if not entry:
+            self.deepseek.update_avatars({})
+            return
+
+        avatars = {}
+        for char in entry.lore_characters:
+            url = getattr(char, 'avatar_url', '').strip()
+            if url and char.full_name:
+                avatars[char.full_name] = url
+
+        self.deepseek.update_avatars(avatars)
 
     # ================================================================
     # Жизненный цикл

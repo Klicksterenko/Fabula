@@ -19,7 +19,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QRegularExpression
-from PySide6.QtGui import QColor, QFont, QSyntaxHighlighter, QTextCharFormat
+from PySide6.QtGui import QColor, QSyntaxHighlighter, QTextCharFormat
 
 
 class RPSyntaxHighlighter(QSyntaxHighlighter):
@@ -62,7 +62,6 @@ class RPSyntaxHighlighter(QSyntaxHighlighter):
         # Имя персонажа — главный визуальный акцент
         self.character_name_format = QTextCharFormat()
         self.character_name_format.setForeground(QColor("#a78bfa"))  # violet-400
-        self.character_name_format.setFontWeight(QFont.Weight.Bold)
 
         # *Действия* — основной фиолетовый акцент
         self.action_format = QTextCharFormat()

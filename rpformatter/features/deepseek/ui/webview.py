@@ -56,6 +56,8 @@ N-граммы (последовательности из 8 слов) всех �
 
 from __future__ import annotations
 
+import json
+
 from PySide6.QtCore import Qt, QUrl, QTimer
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEnginePage
@@ -96,6 +98,7 @@ class DeepSeekWebContainer(QWidget):
         super().__init__(parent)
         self._last_url: QUrl | None = None
         self._web_font_size_px = 18
+        self._pending_avatars: dict[str, str] = {}
 
         profile = create_deepseek_profile(self)
         page = QWebEnginePage(profile, self)
@@ -230,6 +233,20 @@ class DeepSeekWebContainer(QWidget):
         self.web_view.setZoomFactor(prefs.deepseek_zoom)
         self._web_font_size_px = prefs.deepseek_font_size_px
         self._apply_web_font_size()
+
+    def update_avatars(self, avatars: dict[str, str]) -> None:
+        """Обновляет словарь аватаров в JS-контексте WebView.
+
+        Вызывается из главного окна при смене сеттинга или после
+        сохранения настроек, если изменились ссылки на аватарки.
+
+        Args:
+            avatars: Словарь вида { "Имя Фамилия": "url" }.
+        """
+        self._pending_avatars = avatars
+        js_avatars = json.dumps(avatars, ensure_ascii=False)
+        js = f"if (window.rpUpdateAvatars) {{ window.rpUpdateAvatars({js_avatars}); }}"
+        self.web_view.page().runJavaScript(js)
 
     def send_text(self, text: str, callback=None) -> None:
         """Отправляет текст в чат DeepSeek, добавляя отложенное предупреждение.

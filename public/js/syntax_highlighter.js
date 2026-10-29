@@ -10,35 +10,7 @@
         warning:   { color: '#facc15' }
     };
 
-    // Словарь аватаров (без изменений)
-    const CHARACTER_AVATARS = {
-        'Ада': 'https://krasavica.info/uploads/posts/2023-01/1673536890_krasavica-info-p-ada-shelbi-aktrisa-oboi-13.jpg',
-        'Ада Шелби': 'https://krasavica.info/uploads/posts/2023-01/1673536890_krasavica-info-p-ada-shelbi-aktrisa-oboi-13.jpg',
-        'Томас': 'https://i.pinimg.com/736x/8a/2d/a1/8a2da1bca966c8f5933ffa192ed6ab7d.jpg',
-        'Томми': 'https://i.pinimg.com/736x/8a/2d/a1/8a2da1bca966c8f5933ffa192ed6ab7d.jpg',
-        'Томас Шелби': 'https://i.pinimg.com/736x/8a/2d/a1/8a2da1bca966c8f5933ffa192ed6ab7d.jpg',
-        'Томми Шелби': 'https://i.pinimg.com/736x/8a/2d/a1/8a2da1bca966c8f5933ffa192ed6ab7d.jpg',
-        'Артур': 'https://avatars.mds.yandex.net/i?id=19b76124942b0ab57ce3775510137efb_l-5304749-images-thumbs&n=13',
-        'Артур Шелби': 'https://avatars.mds.yandex.net/i?id=19b76124942b0ab57ce3775510137efb_l-5304749-images-thumbs&n=13',
-        'Джон': 'https://i.pinimg.com/736x/6e/09/6c/6e096cd12d66dc2eb287db268eed1ffa.jpg',
-        'Джон Шелби': 'https://i.pinimg.com/736x/6e/09/6c/6e096cd12d66dc2eb287db268eed1ffa.jpg',
-        'Майкл': 'https://oldboybarbershop.com/sites/default/files/2020-07/blog-muzhskie-strizhki-ostrye-kozyrki-4.jpg',
-        'Майкл Шелби': 'https://oldboybarbershop.com/sites/default/files/2020-07/blog-muzhskie-strizhki-ostrye-kozyrki-4.jpg',
-        'Полли': 'https://assets.protv.md/articles/files/thumbs/750x/2021/04/17/helen-mccrory-matusa-polly-din-peaky-blinders-a-murit-care-este-cauza-decesului5-1618656497otjdqh0.jpeg',
-        'Полли Грей': 'https://assets.protv.md/articles/files/thumbs/750x/2021/04/17/helen-mccrory-matusa-polly-din-peaky-blinders-a-murit-care-este-cauza-decesului5-1618656497otjdqh0.jpeg',
-        'Эсме': 'https://i.pinimg.com/originals/6f/8b/f2/6f8bf28f002fd6b577f75c51ea2a842a.png',
-        'Эсме Ли': 'https://i.pinimg.com/originals/6f/8b/f2/6f8bf28f002fd6b577f75c51ea2a842a.png',
-        'Эсме Шелби': 'https://i.pinimg.com/originals/6f/8b/f2/6f8bf28f002fd6b577f75c51ea2a842a.png',
-        'Чарли': 'https://images.kinorium.com/movie/cast/669090/w150_166830.jpg?1621965019',
-        'Чарли Стронг': 'https://images.kinorium.com/movie/cast/669090/w150_166830.jpg?1621965019',
-        'Альфи': 'https://i.pinimg.com/736x/84/40/8e/84408e0b475d424a69551d981b801142.jpg',
-        'Альфи Соломонс': 'https://i.pinimg.com/736x/84/40/8e/84408e0b475d424a69551d981b801142.jpg',
-        'Лука': 'https://i.pinimg.com/originals/88/8d/8c/888d8c6342c284b7de0ddceab0d50706.jpg',
-        'Лука Чангретта': 'https://i.pinimg.com/originals/88/8d/8c/888d8c6342c284b7de0ddceab0d50706.jpg',
-        'Фрэнсис': 'https://static.tvmaze.com/uploads/images/medium_portrait/135/338934.jpg'
-    };
-
-    // ----- СТИЛИ (ОБНОВЛЁННЫЕ: убран отдельный стиль для .rp-quote, он теперь применяется к блоку) -----
+    // ----- СТИЛИ -----
     const styleId = 'rp-syntax-styles';
     if (!document.getElementById(styleId)) {
         const style = document.createElement('style');
@@ -74,36 +46,6 @@
                 line-height: inherit !important;
             }
 
-            @keyframes cosmicDrift {
-                0% { transform: translate(0, 0) scale(1); opacity: 0.5; }
-                50% { transform: translate(3px, -2px) scale(1.02); opacity: 0.8; }
-                100% { transform: translate(0, 0) scale(1); opacity: 0.5; }
-            }
-
-            /* === АВАТАР: ТОЛЬКО ДЛЯ .ds-markdown-paragraph === */
-            .ds-markdown-paragraph.rp-has-avatar {
-                position: relative !important;
-                padding-left: 3.5em !important;
-                display: block !important;
-                line-height: 1.45 !important;
-                margin: 20px 0;
-            }
-
-            .rp-avatar {
-                position: absolute !important;
-                left: 0 !important;
-                top: 50% !important;
-                transform: translateY(-50%) !important;
-                width: 2.7em !important;
-                height: 2.7em !important;
-                object-fit: cover !important;
-                image-rendering: -webkit-optimize-contrast !important;
-                image-rendering: crisp-edges !important;
-                border: 2px solid grey !important;
-                pointer-events: none !important;
-                z-index: 1 !important;
-            }
-
             .rp-quote {
                 display: block;
                 border-left: 3px solid #a78bfa;
@@ -116,7 +58,7 @@
         document.head.appendChild(style);
     }
 
-    // ----- ПАТТЕРНЫ ПОДСВЕТКИ (без quote) -----
+    // ----- ПАТТЕРНЫ ПОДСВЕТКИ -----
     const PATTERNS = [
         { regex: /\[\s*Warning\s*:[^\]]*\]/gi, format: 'warning' },
         { regex: /\[\s*OOC\b[^\]]*\]/gi, format: 'ooc' },
@@ -184,48 +126,6 @@
         return null;
     }
 
-    // ----- ДОБАВЛЕНИЕ АВАТАРОВ -----
-    function addAvatarsToContainer(container) {
-        if (!container.matches('.ds-markdown-paragraph')) return;
-
-        const firstStrong = container.querySelector(':scope > strong');
-        if (!firstStrong) return;
-
-        const existingAvatar = container.querySelector(':scope > .rp-avatar');
-        if (existingAvatar) return;
-
-        const strongText = firstStrong.textContent.trim();
-        if (strongText.length === 0) return;
-
-        let characterName = strongText;
-        let shouldAddAvatar = false;
-
-        if (strongText.endsWith(':')) {
-            characterName = strongText.slice(0, -1).trim();
-            shouldAddAvatar = true;
-        } else {
-            const containerText = container.textContent;
-            const strongIndex = containerText.indexOf(strongText);
-            if (strongIndex !== -1) {
-                const textAfterStrong = containerText.substring(strongIndex + strongText.length);
-                if (/^\s*(\([^)]*\))?\s*:/.test(textAfterStrong)) {
-                    shouldAddAvatar = true;
-                }
-            }
-        }
-
-        if (shouldAddAvatar && CHARACTER_AVATARS.hasOwnProperty(characterName)) {
-            const avatarUrl = CHARACTER_AVATARS[characterName];
-            const img = document.createElement('img');
-            img.src = avatarUrl;
-            img.alt = characterName;
-            img.className = 'rp-avatar';
-
-            container.classList.add('rp-has-avatar');
-            container.insertBefore(img, container.firstChild);
-        }
-    }
-
     // ----- ОСНОВНАЯ ОБРАБОТКА КОНТЕЙНЕРА -----
     function highlightContainer(container) {
         if (!container.matches('.ds-markdown-paragraph, .fbb737a4')) return;
@@ -252,8 +152,6 @@
         for (const tn of textNodes) {
             applyHighlightToTextNode(tn);
         }
-
-        addAvatarsToContainer(container);
 
         container.classList.add('rp-processed');
     }

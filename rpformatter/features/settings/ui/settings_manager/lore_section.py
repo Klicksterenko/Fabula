@@ -1,7 +1,7 @@
 """Секция персонажей лорбука внутри редактора сеттингов.
 
 Вкладка с таблицей персонажей: имя, фамилия, дата рождения, пол,
-флаг управляемого, заметки. Кнопки добавления, редактирования и
+флаг управляемого, аватар, заметки. Кнопки добавления, редактирования и
 удаления — под таблицей. Данные берутся из
 :class:`~rpformatter.core.stores.settings_prompts_store.SettingEntry`,
 который передаётся через :meth:`LoreSection.set_entry`.
@@ -26,27 +26,12 @@ from rpformatter.shared.ui.helpers import icon_button, section_title, field_hint
 
 
 class LoreSection(QWidget):
-    """Таблица персонажей лорбука и CRUD-кнопки под ней.
-
-    Секция не является источником истины — она только отображает
-    содержимое :class:`SettingEntry` и открывает диалог для правок.
-    Все изменения сразу идут в переданный объект, а сигнал
-    :attr:`changed` позволяет родителю отследить модификацию.
-    """
+    """Таблица персонажей лорбука и CRUD-кнопки под ней."""
 
     changed = Signal()
-    """Эмитится после добавления, изменения или удаления персонажа.
-
-    Аргумент не передаётся: родительский виджет и так знает, какой
-    сеттинг редактируется — он его и передал.
-    """
+    """Эмитится после добавления, изменения или удаления персонажа."""
 
     def __init__(self, parent=None):
-        """Создаёт таблицу и панель кнопок.
-
-        Args:
-            parent: Родительский виджет.
-        """
         super().__init__(parent)
         self._entry: SettingEntry | None = None
 
@@ -57,12 +42,13 @@ class LoreSection(QWidget):
         layout.addWidget(section_title("Персонажи лорбука"))
         layout.addWidget(field_hint(
             "Управляемые персонажи попадают в панель слева и имеют одежду. "
-            "Остальные — просто записи в лорбуке."
+            "Остальные — просто записи в лорбуке. Аватар отображается в чате DeepSeek."
         ))
 
-        self._table = QTableWidget(0, 6)
+        # Теперь 7 колонок: Имя, Фамилия, Дата, Пол, Управляемый, Аватар, Заметки
+        self._table = QTableWidget(0, 7)
         self._table.setHorizontalHeaderLabels(
-            ["Имя", "Фамилия", "Дата рождения", "Пол", "Управляемый", "Заметки"]
+            ["Имя", "Фамилия", "Дата рождения", "Пол", "Управляемый", "Аватар", "Заметки"]
         )
         self._table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self._table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -73,14 +59,15 @@ class LoreSection(QWidget):
         self._table.doubleClicked.connect(self._on_edit)
 
         header = self._table.horizontalHeader()
-        for i in range(5):
+        for i in range(6):
             header.setSectionResizeMode(i, QHeaderView.ResizeMode.Interactive)
-        header.setSectionResizeMode(5, QHeaderView.ResizeMode.Stretch)
-        self._table.setColumnWidth(0, 140)
-        self._table.setColumnWidth(1, 140)
-        self._table.setColumnWidth(2, 110)
-        self._table.setColumnWidth(3, 90)
+        header.setSectionResizeMode(6, QHeaderView.ResizeMode.Stretch)
+        self._table.setColumnWidth(0, 120)
+        self._table.setColumnWidth(1, 120)
+        self._table.setColumnWidth(2, 100)
+        self._table.setColumnWidth(3, 80)
         self._table.setColumnWidth(4, 100)
+        self._table.setColumnWidth(5, 70)
         layout.addWidget(self._table, stretch=1)
 
         tools = QHBoxLayout()
@@ -94,16 +81,7 @@ class LoreSection(QWidget):
         layout.addLayout(tools)
 
     def set_entry(self, entry: SettingEntry | None) -> None:
-        """Переключает секцию на другого родителя-сеттинга.
-
-        Если ``entry`` равен ``None`` — таблица очищается, все кнопки
-        отключаются. Это состояние при отсутствии выбранного сеттинга
-        в списке слева.
-
-        Args:
-            entry: Сеттинг, чьих персонажей показывать. ``None``,
-                если ничего не выбрано.
-        """
+        """Переключает секцию на другого родителя-сеттинга."""
         self._entry = entry
         self.refresh()
         enabled = entry is not None
@@ -111,14 +89,7 @@ class LoreSection(QWidget):
             w.setEnabled(enabled)
 
     def refresh(self) -> None:
-        """Перестраивает таблицу из текущего ``entry``.
-
-        Столбец «Управляемый» показывает галочку для персонажей с
-        флагом ``is_player_character``. Заметки обрезаются до 60
-        символов, полный текст — в тултипе ячейки.
-
-        Если ``entry`` равен ``None`` — таблица пустая.
-        """
+        """Перестраивает таблицу из текущего ``entry``."""
         if self._entry is None:
             self._table.setRowCount(0)
             return
@@ -134,32 +105,28 @@ class LoreSection(QWidget):
             pc_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             self._table.setItem(row, 4, pc_item)
 
+            # Маркер наличия аватара
+            avatar_item = QTableWidgetItem("🖼️" if getattr(c, 'avatar_url', '') else "")
+            avatar_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+            if getattr(c, 'avatar_url', ''):
+                avatar_item.setToolTip(c.avatar_url)
+            self._table.setItem(row, 5, avatar_item)
+
             notes_item = QTableWidgetItem(shorten(c.notes, 60))
             notes_item.setToolTip(c.notes)
-            self._table.setItem(row, 5, notes_item)
+            self._table.setItem(row, 6, notes_item)
 
     # ---------------------------------------------------------- CRUD
 
     def _current_row(self) -> int:
-        """Возвращает индекс выделенной строки с проверкой границ.
-
-        Returns:
-            Индекс в :attr:`SettingEntry.lore_characters` или ``-1``,
-            если ничего не выбрано или индекс невалиден.
-        """
+        """Возвращает индекс выделенной строки с проверкой границ."""
         row = self._table.currentRow()
         if self._entry is None or row < 0 or row >= len(self._entry.lore_characters):
             return -1
         return row
 
     def _on_add(self) -> None:
-        """Открывает диалог создания персонажа и добавляет его в лорбук.
-
-        Имя персонажа должно быть уникальным — это проверяется перед
-        добавлением. Если пользователь оставил пустые имя и фамилию,
-        персонаж не создаётся, хотя диалог и закрылся с кодом Accepted
-        (см. :meth:`LoreCharacterDialog._on_accept`).
-        """
+        """Открывает диалог создания персонажа и добавляет его в лорбук."""
         if self._entry is None:
             return
         dlg = LoreCharacterDialog(parent=self)
@@ -176,12 +143,7 @@ class LoreSection(QWidget):
         self.changed.emit()
 
     def _on_edit(self) -> None:
-        """Открывает диалог редактирования выбранного персонажа.
-
-        Если пользователь переименовал персонажа, проверяется
-        уникальность нового имени. Старое имя в проверке не участвует
-        — иначе редактирование без смены имени ложно падало бы.
-        """
+        """Открывает диалог редактирования выбранного персонажа."""
         row = self._current_row()
         if row < 0:
             QMessageBox.information(self, "Персонаж", "Выберите персонажа в таблице.")
@@ -201,13 +163,7 @@ class LoreSection(QWidget):
         self.changed.emit()
 
     def _on_delete(self) -> None:
-        """Удаляет выбранного персонажа после подтверждения.
-
-        Удаление идёт напрямую из списка :attr:`SettingEntry.lore_characters` —
-        объект персонажа стирается безвозвратно. Обвес персонажа в
-        :class:`~rpformatter.core.stores.characters_store.CharactersStore`
-        остаётся нетронутым.
-        """
+        """Удаляет выбранного персонажа после подтверждения."""
         row = self._current_row()
         if row < 0:
             QMessageBox.information(self, "Персонаж", "Выберите персонажа в таблице.")
