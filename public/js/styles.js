@@ -22,7 +22,7 @@
             --ds-rgb-neutral-950: 16, 16, 16 !important;
 
             /* === textarea / input специфичные переменные === */
-            --ds-rgb-input: 26, 26, 28 !important;           /* #1A1A1C */
+            --ds-rgb-input: 26, 26, 28 !important;
             --ds-rgb-input-strong: 26, 26, 28 !important;
             --ds-rgb-input-focus: 20, 20, 22 !important;
             --ds-input-bg: ${inputBg} !important;

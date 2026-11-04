@@ -169,13 +169,6 @@ class AppPreferencesDialog(QDialog):
         self._tabs_widget.setDocumentMode(False)
         root.addWidget(self._tabs_widget, stretch=1)
 
-        self._add_prefs_tab("Внешний вид", AppearanceTab())
-        self._add_prefs_tab("Звук", SoundTab())
-        self._add_prefs_tab("Редактор", EditorTab())
-        self._add_prefs_tab("Типографика", TypographyTab())
-        self._add_prefs_tab("DeepSeek", DeepSeekTab())
-        self._add_prefs_tab("Горячие клавиши", ShortcutsTab())
-
         self._settings_widget = SettingsManagerWidget(
             embedded=True, initial_prompt_key=self._initial_prompt_key
         )
@@ -185,6 +178,13 @@ class AppPreferencesDialog(QDialog):
             self.prompt_builder_requested.emit
         )
         self._tabs_widget.addTab(self._settings_widget, "Сеттинги")
+
+        self._add_prefs_tab("Внешний вид", AppearanceTab())
+        self._add_prefs_tab("Звук", SoundTab())
+        self._add_prefs_tab("Редактор", EditorTab())
+        self._add_prefs_tab("Типографика", TypographyTab())
+        self._add_prefs_tab("DeepSeek", DeepSeekTab())
+        self._add_prefs_tab("Горячие клавиши", ShortcutsTab())
 
         root.addLayout(self._build_footer())
 
