@@ -54,9 +54,13 @@ QLabel#SectionTitle {
     margin-top: 8px;
 }
 
+/* Подсказка под полем — мелкая, приглушённая */
 QLabel#FieldHint {
-    font-size: 14pt;
-    color: #6b7280;
+    font-size: 8.5pt;
+    color: #8a8a8a;
+    background: transparent;
+    padding-left: 2px;
+    padding-top: 2px;
 }
 
 QScrollArea {

@@ -328,7 +328,7 @@
 
                 if (node.matches && node.matches('.ds-markdown-paragraph, .fbb737a4')) {
                     if (!node.closest('._74c0879, .ds-think-content')) {
-                        setTimeout(() => processMessage(node), 500);
+                        setTimeout(() => processMessage(node), 1000);
                     }
                 }
 

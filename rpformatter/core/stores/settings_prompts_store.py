@@ -82,6 +82,8 @@ class LoreCharacter:
     notes: str = ""
     is_player_character: bool = False
     avatar_url: str = ""
+    aliases: list[str] = field(default_factory=list)
+    """Дополнительные варианты имени (прозвища, сокращения, клички), по которым персонаж должен находиться в URL и промптах. Пустые строки не хранятся; сравнение — по точному совпадению."""
 
     @property
     def full_name(self) -> str:
@@ -93,6 +95,32 @@ class LoreCharacter:
             parts.append(self.last_name.strip())
         return " ".join(parts)
 
+    def all_names(self) -> list[str]:
+        """Все варианты имени персонажа: полное имя и псевдонимы.
+
+        Полное имя идёт первым, затем псевдонимы в порядке ввода.
+        Пустые строки и дубликаты отбрасываются.
+        """
+        seen: set[str] = set()
+        result: list[str] = []
+        full = self.full_name
+        if full:
+            seen.add(full)
+            result.append(full)
+        for alias in self.aliases:
+            value = (alias or "").strip()
+            if value and value not in seen:
+                seen.add(value)
+                result.append(value)
+        return result
+
+    def matches(self, name: str) -> bool:
+        """Совпадает ли ``name`` с полным именем или любым псевдонимом."""
+        target = (name or "").strip()
+        if not target:
+            return False
+        return target in self.all_names()
+
     def to_dict(self) -> dict:
         """Сериализует в словарь для JSON."""
         return {
@@ -103,6 +131,7 @@ class LoreCharacter:
             "notes": self.notes,
             "is_player_character": bool(self.is_player_character),
             "avatar_url": self.avatar_url,
+            "aliases": [a.strip() for a in self.aliases if a and a.strip()],
         }
 
     @classmethod
@@ -110,8 +139,20 @@ class LoreCharacter:
         """Восстанавливает персонажа из JSON-словаря.
 
         Отсутствующие поля заполняются пустыми значениями. Строковые
-        поля обрезаются по краям.
+        поля обрезаются по краям. ``aliases`` может отсутствовать —
+        тогда список пустой (обратная совместимость).
         """
+        raw_aliases = data.get("aliases") or []
+        if isinstance(raw_aliases, str):
+            raw_aliases = [raw_aliases]
+        if not isinstance(raw_aliases, (list, tuple)):
+            raw_aliases = []
+        aliases: list[str] = []
+        for item in raw_aliases:
+            text = str(item).strip() if item is not None else ""
+            if text:
+                aliases.append(text)
+
         return cls(
             first_name=str(data.get("first_name", "") or "").strip(),
             last_name=str(data.get("last_name", "") or "").strip(),
@@ -120,6 +161,7 @@ class LoreCharacter:
             notes=str(data.get("notes", "") or ""),
             is_player_character=bool(data.get("is_player_character", False)),
             avatar_url=data.get("avatar_url", ""),
+            aliases=aliases,
         )
 
 
@@ -197,20 +239,21 @@ class SettingEntry:
         return [c for c in self.lore_characters if not c.is_player_character]
 
     def find_character(self, full_name: str) -> LoreCharacter | None:
-        """Ищет персонажа по полному имени.
+        """Ищет персонажа по полному имени или псевдониму.
 
-        Пустая строка игнорируется. Сравнение точное, с учётом регистра.
+        Сначала проверяется точное совпадение с ``full_name``, затем —
+        с любым из ``aliases`` персонажа. Пустая строка игнорируется.
         """
         target = (full_name or "").strip()
         if not target:
             return None
         for c in self.lore_characters:
-            if c.full_name == target:
+            if c.matches(target):
                 return c
         return None
 
     def remove_character(self, full_name: str) -> bool:
-        """Удаляет персонажа по полному имени.
+        """Удаляет персонажа по полному имени или псевдониму.
 
         Returns:
             ``True``, если персонаж был найден и удалён.
@@ -219,7 +262,7 @@ class SettingEntry:
         if not target:
             return False
         for i, c in enumerate(self.lore_characters):
-            if c.full_name == target:
+            if c.matches(target):
                 del self.lore_characters[i]
                 return True
         return False

@@ -28,8 +28,6 @@
     }
 
     function collectReasoning() {
-        // textContent, а не innerText — thinking-блоки могут быть
-        // свёрнуты (display: none), innerText вернёт пустоту.
         const blocks = document.querySelectorAll('._74c0879, .ds-think-content');
         if (blocks.length === 0) return "";
         const last = blocks[blocks.length - 1];
@@ -42,7 +40,7 @@
         pending = setTimeout(() => {
             pending = null;
             tick();
-        }, 150);
+        }, 250);
     }
 
     function tick() {

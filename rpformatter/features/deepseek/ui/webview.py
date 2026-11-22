@@ -173,8 +173,8 @@ class DeepSeekWebContainer(QWidget):
         отработает как обычно.
 
         Порядок шагов важен: сначала устанавливается мост, потом
-        инъецируются скрипты, потом применяется размер шрифта. Если
-        поменять местами установку моста и инъекцию, ``meta_parser.js``
+        инъецируются скрипты, потом применяется размер шрифта.
+        Если поменять местами установку моста и инъекцию, ``meta_parser.js``
         вызовет несуществующую функцию.
 
         Args:
@@ -185,6 +185,9 @@ class DeepSeekWebContainer(QWidget):
         install_bridge(self.web_view)
         self._inject_scripts()
         self._apply_web_font_size()
+
+        if self._pending_avatars:
+            self.update_avatars(self._pending_avatars)
 
     def _inject_scripts(self) -> None:
         """Инъецирует все JS-скрипты из ``public/js`` по очереди.

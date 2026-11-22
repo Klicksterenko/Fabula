@@ -771,17 +771,19 @@ class OutputEditor(QWidget):
             return
 
         old_title = self.tabs.tabText(index)
-        new_title, ok = QInputDialog.getText(
-            self, "Переименовать вкладку", "Имя:", text=old_title
-        )
-        if not ok:
-            return
 
-        new_title = (new_title or "").strip()
-        if not new_title or new_title == old_title:
-            return
+        dialog = QInputDialog(self)
+        dialog.setWindowTitle("Переименовать вкладку")
+        dialog.setLabelText("Имя:")
 
-        self.tab_manager.rename_tab(index, new_title)
+        dialog.setInputMode(QInputDialog.TextInput)
+        dialog.setTextValue(old_title)
+        dialog.resize(325, 200)
+
+        if dialog.exec() == QInputDialog.Accepted:
+            new_title = dialog.textValue().strip()
+            if new_title and new_title != old_title:
+                self.tab_manager.rename_tab(index, new_title)
 
     def insert_into_active_tab(self, text: str) -> None:
         """Вставляет текст в позицию курсора активного редактора."""

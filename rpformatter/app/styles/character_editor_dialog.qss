@@ -522,6 +522,14 @@ QLabel#FieldLabel {
     background: transparent;
 }
 
+QLabel#FieldHint {
+    font-size: 8.5pt;
+    color: #8a8a8a;
+    background: transparent;
+    padding-left: 2px;
+    padding-top: 2px;
+}
+
 /* Заголовок секции "Заметки" */
 QLabel#SectionTitle {
     font-size: 11pt;

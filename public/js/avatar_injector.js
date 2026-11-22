@@ -8,6 +8,9 @@
  * Данные приходят из Python (webview.py) через функцию
  * window.rpUpdateAvatars(dict), где dict — это объект вида
  * { "Имя Фамилия": "https://.../avatar.jpg" }.
+ *
+ * Аватары кликабельны: по клику открывается увеличенная копия поверх
+ * страницы (lightbox). Закрывается кликом по фону или клавишей Escape.
  */
 (function () {
     'use strict';
@@ -19,8 +22,6 @@
     window.rpUpdateAvatars = function (avatarsDict) {
         window.rpAvatars = avatarsDict || {};
         console.log('[RP Avatars] Обновлен словарь аватаров:', Object.keys(window.rpAvatars).length);
-        // Пересканируем уже существующие сообщения на случай, если
-        // словарь обновился с задержкой.
         processAllMessages();
     };
 
@@ -29,29 +30,19 @@
      * или стандартный strong/b), очищает его от ремарок и вставляет картинку.
      */
     function injectAvatar(container) {
-        // Работаем только с параграфами
         if (!container.matches('.ds-markdown-paragraph')) return;
 
-        // Ищем ноду с именем: .rp-character (от syntax_highlighter.js)
-        // или strong/b (на случай, если хайлайтер отключен)
         const nameNode = container.querySelector('.rp-character, strong, b');
         if (!nameNode) return;
 
-        // Получаем грязный текст: "Томас Шелби (тихо):"
         let rawName = nameNode.textContent.trim();
 
-        // Очищаем имя:
-        // 1. Удаляем всё в скобках: "(тихо)" -> ""
-        // 2. Удаляем двоеточия: ":" -> ""
-        // 3. Убираем лишние пробелы по краям
         let characterName = rawName.replace(/\([^)]*\)/g, '').replace(/:/g, '').trim();
 
         if (!characterName) return;
 
-        // Проверяем, есть ли такой персонаж в словаре (теперь ключ "Томас Шелби")
         if (!window.rpAvatars.hasOwnProperty(characterName)) return;
 
-        // Не вставляем повторно
         if (container.querySelector('.rp-avatar')) return;
 
         const avatarUrl = window.rpAvatars[characterName];
@@ -59,6 +50,7 @@
         img.src = avatarUrl;
         img.alt = characterName;
         img.className = 'rp-avatar';
+        img.draggable = false;
 
         // Стили для позиционирования
         if (!container.classList.contains('rp-has-avatar')) {
@@ -78,7 +70,6 @@
 
         for (const mut of mutations) {
             if (mut.type === 'childList') {
-                // Если добавились новые элементы (например, целый параграф)
                 for (const node of mut.addedNodes) {
                     if (node.nodeType === 1) {
                         if (node.matches?.('.ds-markdown-paragraph')) {
@@ -89,18 +80,95 @@
                     }
                 }
             }
-            // ВАЖНО: если изменения произошли ВНУТРИ параграфа (например,
-            // syntax_highlighter.js только что заменил текст на <span>)
             const targetContainer = mut.target.closest?.('.ds-markdown-paragraph');
             if (targetContainer) {
                 affectedContainers.add(targetContainer);
             }
         }
 
-        // Обрабатываем все затронутые параграфы
         for (const container of affectedContainers) {
             injectAvatar(container);
         }
+    });
+
+    function ensureZoomStyles() {
+        if (document.getElementById('rp-avatar-zoom-styles')) return;
+        const style = document.createElement('style');
+        style.id = 'rp-avatar-zoom-styles';
+        style.textContent = `
+            #rp-avatar-zoom {
+                position: fixed !important;
+                inset: 0 !important;
+                z-index: 2147483647 !important;
+                background: rgba(0, 0, 0, 0.85) !important;
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                cursor: zoom-out !important;
+                animation: rp-zoom-fade-in 0.15s ease-out !important;
+                backdrop-filter: blur(2px);
+            }
+            #rp-avatar-zoom img {
+                max-width: 80vw !important;
+                max-height: 80vh !important;
+                border-radius: 8px !important;
+                box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7) !important;
+                border: 2px solid #555 !important;
+                image-rendering: -webkit-optimize-contrast !important;
+                background: #111 !important;
+                object-fit: contain !important;
+                animation: rp-zoom-pop-in 0.18s ease-out !important;
+            }
+            @keyframes rp-zoom-fade-in {
+                from { opacity: 0; }
+                to   { opacity: 1; }
+            }
+            @keyframes rp-zoom-pop-in {
+                from { transform: scale(0.92); opacity: 0.7; }
+                to   { transform: scale(1);    opacity: 1; }
+            }
+        `;
+        document.head.appendChild(style);
+    }
+
+    function openAvatarZoom(src, alt) {
+        ensureZoomStyles();
+        const existing = document.getElementById('rp-avatar-zoom');
+        if (existing) {
+            const img = existing.querySelector('img');
+            if (img) { img.src = src; img.alt = alt || ''; }
+            return;
+        }
+        const overlay = document.createElement('div');
+        overlay.id = 'rp-avatar-zoom';
+        overlay.setAttribute('role', 'dialog');
+        overlay.setAttribute('aria-label', alt || 'Аватар');
+
+        const img = document.createElement('img');
+        img.src = src;
+        img.alt = alt || '';
+        overlay.appendChild(img);
+
+        overlay.addEventListener('click', closeAvatarZoom);
+        document.body.appendChild(overlay);
+    }
+
+    function closeAvatarZoom() {
+        const el = document.getElementById('rp-avatar-zoom');
+        if (el) el.remove();
+    }
+
+    document.addEventListener('click', (e) => {
+        const t = e.target;
+        if (t && t.classList && t.classList.contains('rp-avatar')) {
+            e.preventDefault();
+            e.stopPropagation();
+            openAvatarZoom(t.src, t.alt);
+        }
+    }, true);
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeAvatarZoom();
     });
 
     function start() {
@@ -127,8 +195,18 @@
                     image-rendering: -webkit-optimize-contrast !important;
                     border: 2px solid #555 !important;
                     border-radius: 4px;
-                    pointer-events: none !important;
+                    cursor: zoom-in !important;
+                    user-select: none !important;
                     z-index: 1 !important;
+                    transition: transform 0.15s ease-out,
+                                border-color 0.15s ease-out,
+                                box-shadow 0.15s ease-out !important;
+                }
+                .rp-avatar:hover {
+                    transform: translateY(-50%) scale(1.12) !important;
+                    border-color: #888 !important;
+                    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6) !important;
+                    z-index: 2 !important;
                 }
             `;
             document.head.appendChild(style);

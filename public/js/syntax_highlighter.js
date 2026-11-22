@@ -170,7 +170,7 @@
         timers.set(container, setTimeout(() => {
             highlightContainer(container);
             timers.delete(container);
-        }, 200));
+        }, 1500));
     }
 
     // ----- НАБЛЮДЕНИЕ -----

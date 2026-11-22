@@ -65,4 +65,6 @@ def create_deepseek_profile(parent: QObject | None = None) -> QWebEngineProfile:
 
     settings = profile.settings()
     settings.setAttribute(QWebEngineSettings.JavascriptCanAccessClipboard, True)
+    settings.setAttribute(QWebEngineSettings.ScrollAnimatorEnabled, False)
+    settings.setAttribute(QWebEngineSettings.JavascriptCanAccessClipboard, True)
     return profile

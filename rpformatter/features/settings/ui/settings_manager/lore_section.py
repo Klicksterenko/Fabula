@@ -48,7 +48,7 @@ class LoreSection(QWidget):
         # Теперь 7 колонок: Имя, Фамилия, Дата, Пол, Управляемый, Аватар, Заметки
         self._table = QTableWidget(0, 7)
         self._table.setHorizontalHeaderLabels(
-            ["Имя", "Фамилия", "Дата рождения", "Пол", "Управляемый", "Аватар", "Заметки"]
+            ["Имя", "Фамилия", "Псевдонимы", "Дата рождения", "Пол", "Управляемый", "Аватар", "Заметки"]
         )
         self._table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self._table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -62,12 +62,13 @@ class LoreSection(QWidget):
         for i in range(6):
             header.setSectionResizeMode(i, QHeaderView.ResizeMode.Interactive)
         header.setSectionResizeMode(6, QHeaderView.ResizeMode.Stretch)
-        self._table.setColumnWidth(0, 120)
-        self._table.setColumnWidth(1, 120)
-        self._table.setColumnWidth(2, 100)
-        self._table.setColumnWidth(3, 80)
-        self._table.setColumnWidth(4, 100)
-        self._table.setColumnWidth(5, 70)
+        self._table.setColumnWidth(0, 150)  # Имя
+        self._table.setColumnWidth(1, 150)  # Фамилия
+        self._table.setColumnWidth(2, 180)  # Псевдонимы
+        self._table.setColumnWidth(3, 120)  # Дата
+        self._table.setColumnWidth(4, 100)  # Пол
+        self._table.setColumnWidth(5, 100)  # Управляемый
+        self._table.setColumnWidth(6, 50)  # Аватар
         layout.addWidget(self._table, stretch=1)
 
         tools = QHBoxLayout()
@@ -98,23 +99,29 @@ class LoreSection(QWidget):
         for row, c in enumerate(characters):
             self._table.setItem(row, 0, QTableWidgetItem(c.first_name))
             self._table.setItem(row, 1, QTableWidgetItem(c.last_name))
-            self._table.setItem(row, 2, QTableWidgetItem(c.birth_date or "—"))
-            self._table.setItem(row, 3, QTableWidgetItem(gender_label(c.gender)))
+
+            aliases_text = ", ".join(c.aliases)
+            aliases_item = QTableWidgetItem(shorten(aliases_text, 60))
+            if aliases_text:
+                aliases_item.setToolTip(aliases_text)
+            self._table.setItem(row, 2, aliases_item)
+
+            self._table.setItem(row, 3, QTableWidgetItem(c.birth_date or "—"))
+            self._table.setItem(row, 4, QTableWidgetItem(gender_label(c.gender)))
 
             pc_item = QTableWidgetItem("✓" if c.is_player_character else "")
             pc_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            self._table.setItem(row, 4, pc_item)
+            self._table.setItem(row, 5, pc_item)
 
-            # Маркер наличия аватара
             avatar_item = QTableWidgetItem("🖼️" if getattr(c, 'avatar_url', '') else "")
             avatar_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             if getattr(c, 'avatar_url', ''):
                 avatar_item.setToolTip(c.avatar_url)
-            self._table.setItem(row, 5, avatar_item)
+            self._table.setItem(row, 6, avatar_item)
 
             notes_item = QTableWidgetItem(shorten(c.notes, 60))
             notes_item.setToolTip(c.notes)
-            self._table.setItem(row, 6, notes_item)
+            self._table.setItem(row, 7, notes_item)
 
     # ---------------------------------------------------------- CRUD
 
@@ -124,6 +131,27 @@ class LoreSection(QWidget):
         if self._entry is None or row < 0 or row >= len(self._entry.lore_characters):
             return -1
         return row
+
+    def _find_conflict(
+            self, target_names: list[str], exclude: "LoreCharacter | None" = None
+    ) -> str | None:
+        """Ищет персонажа, чьё имя или псевдоним пересекается с ``target_names``.
+
+        Args:
+            target_names: Проверяемые имена (полное имя + псевдонимы).
+            exclude: Персонаж, которого нужно игнорировать — нужен при
+                редактировании, чтобы «я сам себе не конфликтую».
+
+        Returns:
+            Полное имя конфликтующего персонажа или ``None``.
+        """
+        for c in self._entry.lore_characters:
+            if c is exclude:
+                continue
+            for target in target_names:
+                if c.matches(target):
+                    return c.full_name
+        return None
 
     def _on_add(self) -> None:
         """Открывает диалог создания персонажа и добавляет его в лорбук."""
@@ -135,9 +163,16 @@ class LoreSection(QWidget):
         character = dlg.get_character()
         if not character.full_name:
             return
-        if self._entry.find_character(character.full_name) is not None:
-            QMessageBox.warning(self, "Персонаж", "Персонаж с таким именем уже есть в лорбуке.")
+
+        conflict = self._find_conflict(character.all_names())
+        if conflict:
+            QMessageBox.warning(
+                self,
+                "Персонаж",
+                f"Одно из имён или псевдонимов уже занято персонажем «{conflict}».",
+            )
             return
+
         self._entry.lore_characters.append(character)
         self.refresh()
         self.changed.emit()
@@ -149,15 +184,23 @@ class LoreSection(QWidget):
             QMessageBox.information(self, "Персонаж", "Выберите персонажа в таблице.")
             return
         old = self._entry.lore_characters[row]
-        old_name = old.full_name
 
         dlg = LoreCharacterDialog(old, parent=self)
         if dlg.exec() != QDialog.DialogCode.Accepted:
             return
         new = dlg.get_character()
-        if new.full_name != old_name and self._entry.find_character(new.full_name) is not None:
-            QMessageBox.warning(self, "Персонаж", "Персонаж с таким именем уже есть.")
+        if not new.full_name:
             return
+
+        conflict = self._find_conflict(new.all_names(), exclude=old)
+        if conflict:
+            QMessageBox.warning(
+                self,
+                "Персонаж",
+                f"Одно из имён или псевдонимов уже занято персонажем «{conflict}».",
+            )
+            return
+
         self._entry.lore_characters[row] = new
         self.refresh()
         self.changed.emit()

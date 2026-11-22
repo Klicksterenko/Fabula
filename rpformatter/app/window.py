@@ -630,17 +630,26 @@ class RPFormatterWindow(QMainWindow):
             self.deepseek.regenerate_response()
 
     def _push_avatars_to_webview(self) -> None:
-        """Собирает URL аватаров из лорбука текущего сеттинга и передает их в JS."""
+        """Собирает URL аватаров из лорбука текущего сеттинга и передает их в JS.
+
+        Аватар пушится под каждым именем персонажа — и под полным именем,
+        и под каждым псевдонимом. Так JS-сторона, которая матчит имена
+        в тексте чата к аватарам, сработает на любую форму имени, которую
+        указал пользователь.
+        """
         entry = self._settings_store.find_entry_by_title(self.current_prompt_key)
         if not entry:
             self.deepseek.update_avatars({})
             return
 
-        avatars = {}
+        avatars: dict[str, str] = {}
         for char in entry.lore_characters:
             url = getattr(char, 'avatar_url', '').strip()
-            if url and char.full_name:
-                avatars[char.full_name] = url
+            if not url:
+                continue
+            for name in char.all_names():
+                if name:
+                    avatars[name] = url
 
         self.deepseek.update_avatars(avatars)
 
