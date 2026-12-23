@@ -45,8 +45,8 @@ class LoreSection(QWidget):
             "Остальные — просто записи в лорбуке. Аватар отображается в чате DeepSeek."
         ))
 
-        # Теперь 7 колонок: Имя, Фамилия, Дата, Пол, Управляемый, Аватар, Заметки
-        self._table = QTableWidget(0, 7)
+        # 8 колонок: Имя, Фамилия, Псевдонимы, Дата, Пол, Управляемый, Аватар, Заметки
+        self._table = QTableWidget(0, 8)
         self._table.setHorizontalHeaderLabels(
             ["Имя", "Фамилия", "Псевдонимы", "Дата рождения", "Пол", "Управляемый", "Аватар", "Заметки"]
         )
@@ -59,9 +59,9 @@ class LoreSection(QWidget):
         self._table.doubleClicked.connect(self._on_edit)
 
         header = self._table.horizontalHeader()
-        for i in range(6):
+        for i in range(7):
             header.setSectionResizeMode(i, QHeaderView.ResizeMode.Interactive)
-        header.setSectionResizeMode(6, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(7, QHeaderView.ResizeMode.Stretch)
         self._table.setColumnWidth(0, 150)  # Имя
         self._table.setColumnWidth(1, 150)  # Фамилия
         self._table.setColumnWidth(2, 180)  # Псевдонимы

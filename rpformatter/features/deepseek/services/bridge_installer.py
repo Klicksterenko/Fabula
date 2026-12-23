@@ -43,6 +43,16 @@ _INSTALL_SCRIPT = r"""
             window.__rpWorldStateReady = true;
             console.log('[RP] pythonBridge готов');
 
+            if (window.__rpLastHistoryPayload) {
+                const hist = window.__rpLastHistoryPayload;
+                window.__rpLastHistoryPayload = null;
+                window.pythonBridge.postMessage(JSON.stringify({
+                    type: 'chatHistoryUpdate',
+                    content: hist
+                }));
+                console.log('[RP History] Отправлено при старте моста:', hist.messages.length, 'сообщ.');
+            }
+
             const q = window.__rpWorldStateQueue;
             window.__rpWorldStateQueue = [];
             q.forEach(m => {

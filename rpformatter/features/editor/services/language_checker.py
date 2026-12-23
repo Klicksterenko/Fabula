@@ -9,7 +9,12 @@
    с задержкой. Поэтому движок инициализируется при первой проверке,
    а сама проверка идёт в фоновом потоке через :class:`QThreadPool`.
 
-2. **Отмена устаревших проверок.** Пользователь быстро набирает
+2. **Единый экземпляр движка.** Движок LanguageTool (и его Java-процесс)
+   создаётся один раз на всё приложение и переиспользуется всеми
+   экземплярами менеджера. Это предотвращает утечку процессов при
+   создании новых вкладок или смене сеттингов.
+
+3. **Отмена устаревших проверок.** Пользователь быстро набирает
    текст, каждая пауза запускает проверку. Если набирать со средней
    скоростью, задача на предыдущую версию текста может завершиться
    **после** задачи на новую. Результат устаревшей проверки придёт
@@ -18,7 +23,7 @@
    запоминает своё поколение, а результат эмитится только если оно
    всё ещё совпадает с текущим.
 
-3. **Кэш результатов.** Проверять один и тот же текст дважды
+4. **Кэш результатов.** Проверять один и тот же текст дважды
    бессмысленно, а пользователь часто возвращается к предыдущему
    состоянию (undo, отмена набора). Кэш — :class:`OrderedDict`
    ограниченного размера :data:`_CACHE_MAX`, элементы удаляются по
@@ -33,6 +38,9 @@
 
 from __future__ import annotations
 
+import contextlib
+import subprocess
+import sys
 import threading
 import time
 from collections import OrderedDict
@@ -46,37 +54,49 @@ except Exception:
     language_tool_python = None
 
 _CACHE_MAX = 128
-"""Максимальный размер кэша проверок.
+"""Максимальный размер кэша проверок."""
 
-Каждая запись — это исходный текст и результат его проверки. Тексты
-редактора редко бывают длиннее пары тысяч символов, так что 128 записей
-покрывают несколько минут активного набора, не занимая много памяти.
-"""
+
+@contextlib.contextmanager
+def _hidden_subprocess():
+    """Временно скрывает окна консоли для запускаемых subprocess.
+
+    На Windows ``language_tool_python`` запускает Java-сервер через
+    ``subprocess.Popen``, что приводит к появлению мигающих окон ``cmd``.
+    Данный контекстный менеджер локально подменяет ``Popen``, добавляя
+    флаги ``CREATE_NO_WINDOW`` и ``STARTF_USESHOWWINDOW``.
+
+    Подмена действует только внутри блока ``with`` и не влияет на
+    остальную часть приложения.
+    """
+    if sys.platform != "win32":
+        yield
+        return
+
+    original_popen = subprocess.Popen
+
+    def _hidden_popen(*args, **kwargs):
+        kwargs["creationflags"] = kwargs.get("creationflags", 0) | subprocess.CREATE_NO_WINDOW
+        startupinfo = subprocess.STARTUPINFO()
+        startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        kwargs["startupinfo"] = startupinfo
+        return original_popen(*args, **kwargs)
+
+    subprocess.Popen = _hidden_popen
+    try:
+        yield
+    finally:
+        subprocess.Popen = original_popen
 
 
 class _LanguageCheckSignals(QObject):
-    """Сигналы для одной задачи проверки.
-
-    Нужен отдельный QObject, потому что :class:`QRunnable` не наследует
-    QObject и не может иметь собственных сигналов. Задача создаёт
-    экземпляр сигналов, и через него эмитит результат.
-    """
+    """Сигналы для одной задачи проверки."""
 
     ready = Signal(int, list)  # (generation, matches)
 
 
 class _LanguageCheckTask(QRunnable):
-    """Одна задача проверки текста в фоновом потоке.
-
-    Запускается через :class:`QThreadPool`. Извлекает результат через
-    :meth:`LanguageCheckerManager._check_sync` — тот же метод, что
-    вызывается синхронно для кэша. Результат эмитится через сигнал
-    :attr:`_LanguageCheckSignals.ready`, но только если поколение
-    задачи всё ещё актуально.
-
-    Автоудаление включено (``setAutoDelete(True)``): после завершения
-    задача удаляется пулом сама, а мы не храним на неё ссылок.
-    """
+    """Одна задача проверки текста в фоновом потоке."""
 
     def __init__(self, manager: "LanguageCheckerManager", text: str, generation: int):
         super().__init__()
@@ -87,13 +107,6 @@ class _LanguageCheckTask(QRunnable):
         self.setAutoDelete(True)
 
     def run(self) -> None:
-        """Выполняется в потоке пула.
-
-        Проверяет текст и эмитит результат, если поколение совпадает
-        с текущим. Если за время проверки пользователь набрал новый
-        текст, поколение уже другое — результат отбрасывается, не
-        доходя до UI.
-        """
         matches = self._manager._check_sync(self._text)
         if self._generation == self._manager.current_generation:
             self.signals.ready.emit(self._generation, matches)
@@ -109,39 +122,34 @@ class LanguageCheckerManager(QObject):
     """
 
     errors_ready = Signal(list)
-    """Эмитится с результатами актуальной проверки.
 
-    Аргумент — список ошибок, каждая в формате
-    ``(start, end, message, suggestions)``:
-
-    - ``start``, ``end`` — позиции в тексте,
-    - ``message`` — человекочитаемое описание (без переводов строк),
-    - ``suggestions`` — до пяти вариантов замены.
-
-    Устаревшие результаты не эмитятся: фильтр по ``current_generation``
-    срабатывает до сигнала.
-    """
+    # --- Общий (Singleton) экземпляр движка для всех менеджеров ---
+    _shared_tool = None
+    _shared_tool_lock = threading.Lock()
 
     def __init__(self, parent: QObject | None = None) -> None:
-        """Создаёт менеджер. Движок пока не инициализируется.
-
-        Args:
-            parent: Qt-родитель. Обычно — редактор, который владеет
-                менеджером.
-        """
         super().__init__(parent)
-        self._tool = None
-        self._tool_lock = threading.Lock()
         self._init_failed = language_tool_python is None
-
         self._cache: "OrderedDict[str, Tuple[List, float]]" = OrderedDict()
         self._cache_ttl = 10.0
         self._current_text = ""
         self.current_generation = 0
-
         self._pool = QThreadPool.globalInstance()
 
-    # -------------------- инициализация движка
+    @classmethod
+    def shutdown_shared_tool(cls) -> None:
+        """Закрывает глобальный экземпляр LanguageTool.
+
+        Вызывается при выходе из приложения, чтобы гарантированно
+        завершить Java-процесс и освободить память.
+        """
+        with cls._shared_tool_lock:
+            if cls._shared_tool is not None:
+                try:
+                    cls._shared_tool.close()
+                except Exception:
+                    pass
+                cls._shared_tool = None
 
     def _ensure_tool(self) -> bool:
         """Гарантирует, что движок инициализирован.
@@ -150,50 +158,29 @@ class LanguageCheckerManager(QObject):
         занять несколько секунд. Все последующие вызовы мгновенные.
         Потокобезопасно: двойная проверка под :class:`threading.Lock`
         позволяет двум задачам не создавать движок одновременно.
-
-        Если инициализация упала (нет Java, битые словари),
-        :attr:`_init_failed` устанавливается в ``True`` и больше
-        попыток не делается.
-
-        Returns:
-            ``True``, если движок готов к работе. ``False``, если
-            проверка невозможна.
+        Использует общий на всё приложение инстанс.
         """
         if self._init_failed:
             return False
-        if self._tool is not None:
+        if LanguageCheckerManager._shared_tool is not None:
             return True
-        with self._tool_lock:
-            if self._tool is not None:
+
+        with LanguageCheckerManager._shared_tool_lock:
+            if LanguageCheckerManager._shared_tool is not None:
                 return True
             try:
-                self._tool = language_tool_python.LanguageTool("ru-RU")
-                print("[LanguageTool] инициализирован")
+                # Используем контекстный менеджер для скрытия консоли Java
+                with _hidden_subprocess():
+                    LanguageCheckerManager._shared_tool = language_tool_python.LanguageTool("ru-RU")
+                print("[LanguageTool] инициализирован (единый процесс)")
                 return True
             except Exception as exc:
                 print(f"[LanguageTool] init failed: {exc}")
                 self._init_failed = True
                 return False
 
-    # -------------------- публичное
-
     def schedule_check(self, text: str) -> None:
-        """Ставит проверку текста в очередь фоновых задач.
-
-        Поколение инкрементируется, и задача запоминает его. Когда
-        результат вернётся, он эмитится только если поколение всё
-        ещё актуально. Так защищаемся от «гонки»: при быстром наборе
-        несколько проверок идут параллельно, и до UI доходит только
-        результат последней.
-
-        Если :mod:`language_tool_python` недоступен — метод ничего
-        не делает и не создаёт задачи.
-
-        Args:
-            text: Полный текст документа. Пустой текст тоже проверяется
-                (задача мгновенно возвращает пустой список), что
-                корректно очищает прежние подсветки.
-        """
+        """Ставит проверку текста в очередь фоновых задач."""
         if self._init_failed:
             return
         self._current_text = text
@@ -204,61 +191,14 @@ class LanguageCheckerManager(QObject):
         task.signals.ready.connect(self._on_task_ready)
         self._pool.start(task)
 
-    def shutdown(self) -> None:
-        """Закрывает движок, освобождая Java-процесс.
-
-        Вызывается при уничтожении редактора. Без этого LanguageTool
-        оставляет Java-процесс в памяти и он висит до перезагрузки
-        системы.
-
-        Ошибки при закрытии игнорируются — движок может быть уже
-        закрыт или не инициализирован вовсе.
-        """
-        if self._tool is not None:
-            try:
-                self._tool.close()
-            except Exception:
-                pass
-            self._tool = None
-
-    # -------------------- внутреннее
-
     def _on_task_ready(self, generation: int, matches: list) -> None:
-        """Принимает результат задачи и фильтрует устаревшие.
-
-        Вызывается по сигналу от фоновой задачи. Если поколение
-        устарело — результат отбрасывается. Так как сигнал приходит
-        в главный поток (Qt-механизм), :attr:`current_generation`
-        читается из него же — синхронизация не нужна.
-
-        Args:
-            generation: Поколение задачи.
-            matches: Список найденных ошибок.
-        """
+        """Принимает результат задачи и фильтрует устаревшие."""
         if generation != self.current_generation:
             return
         self.errors_ready.emit(matches)
 
     def _check_sync(self, text: str) -> List[Tuple[int, int, str, List[str]]]:
-        """Проверяет текст синхронно, с учётом кэша.
-
-        Вызывается из фонового потока — внутри задачи или напрямую,
-        если кэш уже содержит результат. Ошибки сети и таймауты
-        LanguageTool не поднимают исключения, а логируются и
-        возвращают пустой список: пользователь не должен видеть
-        сломанную подсветку из-за временных проблем движка.
-
-        Формат ошибки сжимается: берётся только первая строка
-        сообщения (LanguageTool добавляет длинные пояснения после
-        перевода строки), предложения замен обрезаются до пяти.
-
-        Args:
-            text: Полный текст для проверки.
-
-        Returns:
-            Список ошибок в формате
-            ``(start, end, message, suggestions)``.
-        """
+        """Проверяет текст синхронно, с учётом кэша."""
         if not text:
             return []
         if not self._ensure_tool():
@@ -272,7 +212,8 @@ class LanguageCheckerManager(QObject):
                 return matches
 
         try:
-            raw_matches = self._tool.check(text)
+            # Работаем через общий экземпляр
+            raw_matches = LanguageCheckerManager._shared_tool.check(text)
         except Exception as exc:
             print(f"[LanguageTool] check error: {exc}")
             return []

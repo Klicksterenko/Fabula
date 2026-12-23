@@ -108,3 +108,6 @@ FIND_REPLACE_BAR_QSS = _load_qss("find_replace_bar.qss")
 
 PROMPT_BUILDER_DIALOG_QSS = _load_qss("prompt_builder_dialog.qss")
 """Стили модального диалога Prompt Builder."""
+
+CHAT_HISTORY_DIALOG_QSS = _load_qss("chat_history_dialog.qss")
+"""Стили модального окна истории чата"""

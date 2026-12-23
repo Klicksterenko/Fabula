@@ -5,3 +5,4 @@ mouse~=0.7.1
 qtawesome~=1.4.2
 numpy~=1.26.4
 pyspellchecker
+language_tool_python

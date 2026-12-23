@@ -1,0 +1,214 @@
+﻿/* ==================== ОКНО ИСТОРИИ ЧАТА DEEPSEEK ==================== */
+
+QDialog#ChatHistoryDialog {
+    background-color: #090909;
+    color: #f5f5f5;
+    font-family: "Bahnschrift", "Segoe UI", sans-serif;
+}
+
+/* Верхняя шапка */
+QWidget#HistoryHeader {
+    background-color: #0d0d0f;
+    border-bottom: 1px solid #222226;
+}
+
+QLabel#HistoryTitle {
+    font-size: 16pt;
+    font-weight: 700;
+    color: #ffffff;
+    letter-spacing: 0.3px;
+}
+
+QLabel#HistorySubtitle {
+    font-size: 9.5pt;
+    color: #8a8a93;
+}
+
+/* Поле поиска */
+QLineEdit#HistorySearch {
+    background-color: #121215;
+    color: #f5f5f5;
+    border: 1px solid #2a2a30;
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-size: 10.5pt;
+    min-width: 260px;
+}
+
+QLineEdit#HistorySearch:focus {
+    border: 1px solid #2563eb;
+    background-color: #15151a;
+}
+
+/* Фильтр-пилюли (Segmented Controls) */
+QPushButton#FilterPill {
+    background-color: #141418;
+    color: #a1a1aa;
+    border: 1px solid #26262c;
+    border-radius: 7px;
+    padding: 6px 14px;
+    font-size: 9.5pt;
+    font-weight: 600;
+}
+
+QPushButton#FilterPill:hover {
+    background-color: #1c1c22;
+    color: #e4e4e7;
+}
+
+QPushButton#FilterPill:checked {
+    background-color: #1e293b;
+    color: #60a5fa;
+    border: 1px solid #2563eb;
+}
+
+/* Левая лента ходов */
+QListWidget#TurnTimeline {
+    background-color: #0b0b0d;
+    border: 1px solid #1f1f24;
+    border-radius: 10px;
+    padding: 6px;
+    outline: none;
+}
+
+QListWidget#TurnTimeline::item {
+    background-color: #121215;
+    border: 1px solid #1e1e24;
+    border-radius: 8px;
+    margin-bottom: 6px;
+    padding: 0px;
+}
+
+QListWidget#TurnTimeline::item:hover {
+    background-color: #17171c;
+    border-color: #2e2e38;
+}
+
+QListWidget#TurnTimeline::item:selected {
+    background-color: #181c26;
+    border: 1px solid #2563eb;
+}
+
+/* Правая карточка чтения */
+QFrame#ReaderCard {
+    background-color: #0f0f12;
+    border: 1px solid #222228;
+    border-radius: 10px;
+}
+
+QWidget#ReaderHeader {
+    background-color: #131317;
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+    border-bottom: 1px solid #222228;
+}
+
+QLabel#RoleBadgeUser {
+    background-color: rgba(37, 99, 235, 0.18);
+    color: #60a5fa;
+    border: 1px solid rgba(37, 99, 235, 0.45);
+    border-radius: 6px;
+    padding: 3px 10px;
+    font-size: 9.5pt;
+    font-weight: 700;
+}
+
+QLabel#RoleBadgeAssistant {
+    background-color: rgba(16, 185, 129, 0.15);
+    color: #34d399;
+    border: 1px solid rgba(16, 185, 129, 0.4);
+    border-radius: 6px;
+    padding: 3px 10px;
+    font-size: 9.5pt;
+    font-weight: 700;
+}
+
+QLabel#MetaInfoLabel {
+    color: #71717a;
+    font-size: 9pt;
+}
+
+/* Кнопки переключения Текст / Thinking */
+QPushButton#ModeTabBtn {
+    background-color: transparent;
+    color: #9ca3af;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 4px 12px;
+    font-size: 9.5pt;
+    font-weight: 600;
+}
+
+QPushButton#ModeTabBtn:hover {
+    background-color: #1c1c22;
+    color: #f3f4f6;
+}
+
+QPushButton#ModeTabBtn:checked {
+    background-color: #22222a;
+    color: #ffffff;
+    border: 1px solid #383844;
+}
+
+/* Область чтения RP-текста */
+QTextBrowser#ReaderContent {
+    background-color: transparent;
+    border: none;
+    padding: 16px 20px;
+    color: #ededf0;
+    font-family: "Ysabeau", "Lora", "Georgia", serif;
+    font-size: 13pt;
+    selection-background-color: #2563eb;
+    selection-color: #ffffff;
+}
+
+/* Сплиттер */
+QSplitter#HistorySplitter::handle {
+    background-color: transparent;
+    width: 8px;
+}
+
+/* Нижняя панель инструментов */
+QWidget#HistoryFooter {
+    background-color: #0d0d0f;
+    border-top: 1px solid #222226;
+}
+
+QSpinBox#TailCountSpin {
+    background-color: #141418;
+    color: #f5f5f5;
+    border: 1px solid #2c2c34;
+    border-radius: 6px;
+    padding: 4px 6px;
+    font-size: 9.5pt;
+    min-width: 48px;
+}
+
+QPushButton#ActionBtn {
+    background-color: #18181d;
+    color: #e4e4e7;
+    border: 1px solid #2c2c35;
+    border-radius: 7px;
+    padding: 7px 14px;
+    font-size: 9.5pt;
+    font-weight: 500;
+}
+
+QPushButton#ActionBtn:hover {
+    background-color: #222229;
+    border-color: #3f3f4c;
+}
+
+QPushButton#PrimaryActionBtn {
+    background-color: #2563eb;
+    color: #ffffff;
+    border: 1px solid #3b82f6;
+    border-radius: 7px;
+    padding: 7px 16px;
+    font-size: 9.5pt;
+    font-weight: 600;
+}
+
+QPushButton#PrimaryActionBtn:hover {
+    background-color: #1d4ed8;
+}

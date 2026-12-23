@@ -245,42 +245,7 @@ class CharactersStore(QObject):
             "gender_custom": gender_custom,
             "notes": notes,
             "is_player_character": bool(lore.get("is_player_character", True)),
-            "clothing_items": data.get("clothing_items", []) or [],
-            "clothing_presets": data.get("clothing_presets", {}) or [],
-            "current_outfit": data.get("current_outfit", []) or [],
         }
-
-    def update_character_details(
-            self,
-            prompt_key: str,
-            character_name: str,
-            details: dict,
-    ) -> None:
-        """Сохраняет обвес персонажа.
-
-        Принимает только три поля: ``clothing_items``, ``clothing_presets``,
-        ``current_outfit``. Всё остальное игнорируется — метаданные живут
-        в лорбуке, дублировать их здесь не нужно.
-
-        После записи эмитит :attr:`character_details_updated`.
-
-        Args:
-            prompt_key: Название сеттинга.
-            character_name: Полное имя персонажа.
-            details: Словарь с обвесом. Отсутствующие поля становятся
-                пустыми списками.
-        """
-        self._ensure_prompt(prompt_key)
-
-        clean = {
-            "clothing_items": details.get("clothing_items", []) or [],
-            "clothing_presets": details.get("clothing_presets", {}) or [],
-            "current_outfit": details.get("current_outfit", []) or [],
-        }
-        self.character_details_map[prompt_key][character_name] = clean
-
-        self.save()
-        self.character_details_updated.emit(prompt_key, character_name)
 
     # ================================================================
     # Состояние мира

@@ -19,6 +19,7 @@ from .qss import (
     SPLITTER_QSS,
     TEMPLATES_POPUP_QSS,
     TEMPLATE_DIALOG_QSS,
+    CHAT_HISTORY_DIALOG_QSS
 )
 from .tooltip import format_action_tooltip
 
@@ -41,6 +42,7 @@ __all__ = [
     "SPLITTER_QSS",
     "TEMPLATES_POPUP_QSS",
     "TEMPLATE_DIALOG_QSS",
+    "CHAT_HISTORY_DIALOG_QSS",
     "FONT_PT_BODY",
     "active_preferences",
     "app_font",

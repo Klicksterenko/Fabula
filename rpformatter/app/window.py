@@ -20,7 +20,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QSettings, Qt
+from PySide6.QtCore import QSettings, Qt, QThreadPool, QTimer, QUrl
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QSplitter,
     QVBoxLayout,
-    QWidget,
+    QWidget, QTabWidget, QScrollArea,
 )
 
 from rpformatter.app.theme import (
@@ -45,9 +45,11 @@ from rpformatter.core.stores.settings_prompts_store import SettingEntry, Setting
 from rpformatter.core.stores.tab_drafts_store import TabDraftsStore
 from rpformatter.core.world_time import parse_world_date
 from rpformatter.features.characters.ui.panels.characters_panel import CharactersPanel
+from rpformatter.features.deepseek.ui.history_dialog import ChatHistoryDialog
 from rpformatter.features.deepseek.ui.webview import DeepSeekWebContainer
 from rpformatter.features.editor.panels.editor_panel import EditorPanel
 from rpformatter.features.editor.ui.widgets.output_editor import OutputEditor
+from rpformatter.features.google_ai.ui.webview import GoogleAIWebContainer
 from rpformatter.features.prompt_builder.ui.dialog import PromptBuilderDialog
 from rpformatter.features.settings.ui.dialogs.app_preferences_dialog import AppPreferencesDialog
 from rpformatter.shared.shortcuts.shortcuts import ShortcutCenter
@@ -96,6 +98,8 @@ class RPFormatterWindow(QMainWindow):
         self.setting_titles: list[str] = []
         self.chat_urls: dict[str, str] = {}
         self.default_chat_url: str = ""
+        self.google_ai_urls: dict[str, str] = {}
+        self.default_google_ai_url: str = ""
         self.warning_prompts: dict[str, str] = {}
 
         self._apply_settings_store(self._settings_store)
@@ -146,7 +150,8 @@ class RPFormatterWindow(QMainWindow):
             self.characters_store,
             shortcut_center=self._shortcut_center,
         )
-        self.characters_panel.setMaximumWidth(500)
+        self.characters_panel.setMinimumWidth(300)
+        self.characters_panel.setMaximumWidth(560)
         self.characters_panel.set_prompt_key(self.current_prompt_key)
         self.characters_panel.character_selected.connect(self._on_character_selected)
         self.characters_panel.characters_updated.connect(self._on_characters_updated)
@@ -177,12 +182,11 @@ class RPFormatterWindow(QMainWindow):
             on_manage_settings_callback=self._open_preferences,
         )
 
-        # --- DeepSeek (левая колонка)
+        # --- Левая колонка: вкладки DeepSeek и Google AI Mode
         deepseek_panel = QWidget()
         deepseek_panel.setObjectName("rp_deepseek_panel")
         deepseek_panel.setStyleSheet(CHAT_QSS)
-        deepseek_panel.setMinimumWidth(800)
-        deepseek_panel.setMaximumWidth(1200)
+        deepseek_panel.setMinimumWidth(450)
 
         dp_layout = QVBoxLayout(deepseek_panel)
         dp_layout.setContentsMargins(0, 0, 0, 0)
@@ -192,17 +196,25 @@ class RPFormatterWindow(QMainWindow):
         self.deepseek.world_state_bridge.worldStateReceived.connect(
             self._on_world_state_received
         )
-        dp_layout.addWidget(self.deepseek, stretch=1)
+
+        self.google_ai = GoogleAIWebContainer(parent=deepseek_panel)
+
+        self._left_tabs = QTabWidget(deepseek_panel)
+        self._left_tabs.setDocumentMode(True)
+        self._left_tabs.addTab(self.deepseek, "DeepSeek")
+        self._left_tabs.addTab(self.google_ai, "Google AI (OOC-контроль)")
+        self._left_tabs.currentChanged.connect(self._on_left_tab_changed)
+
+        dp_layout.addWidget(self._left_tabs, stretch=1)
 
         self._shortcut_center.bind_group(
             "window",
             self,
-            {"regenerate": self._regenerate_deepseek},
-        )
-        self._shortcut_center.bind_group(
-            "window",
-            self,
-            {"open_devtools": self.deepseek.open_devtools}
+            {
+                "regenerate": self._regenerate_deepseek,
+                "open_devtools": self.deepseek.open_devtools,
+                "chat_history": self._open_chat_history,
+            },
         )
 
         # --- Главный сплиттер: порядок слева направо = DeepSeek | Editor | Characters
@@ -224,9 +236,47 @@ class RPFormatterWindow(QMainWindow):
         # --- Применяем настройки и открываем чат
         self._apply_all_preferences(update_toolbar_defaults=True)
         self._navigate_deepseek()
+        self._navigate_google_ai()
         self._push_avatars_to_webview()
 
         self.output_editor.setFocus()
+        QTimer.singleShot(0, self._apply_responsive_sizes)
+
+    def _open_chat_history(self) -> None:
+        self.deepseek.web_view.page().runJavaScript(
+            "if (window.__rpRefreshHistory) window.__rpRefreshHistory();"
+        )
+        QTimer.singleShot(120, self._show_chat_history_dialog)
+
+    def _show_chat_history_dialog(self) -> None:
+        msgs = self.deepseek.get_all_messages()
+        dlg = ChatHistoryDialog(msgs, self)
+        dlg.exec()
+
+    def _on_left_tab_changed(self, index: int) -> None:
+        if index == 1:
+            self.google_ai.ensure_loaded()
+
+    def _send_last_reply_to_google_ai(self) -> None:
+        """Забирает последний пост DeepSeek, переключает вкладку на Google AI и вставляет запрос на OOC."""
+
+        def _on_text(last_text: str) -> None:
+            if not last_text:
+                QMessageBox.information(self, "Google AI", "Не найден последний ответ DeepSeek.")
+                return
+
+            setting_name = self.current_prompt_key
+            prompt = (
+                f"Контекст РП-сеттинга: «{setting_name}».\n"
+                f"Проверь этот ответ нейросети на соответствие канону персонажей, логике сцены и незакрытым сюжетным веткам:\n\n"
+                f"---\n{last_text}\n---\n\n"
+                f"Если есть неточности в характерах, лоре или забытые детали — составь короткий, чёткий блок [OOC: ...] "
+                f"для вставки в следующий ход, чтобы скорректировать поведение модели."
+            )
+            self._left_tabs.setCurrentIndex(1)
+            self.google_ai.insert_prompt(prompt)
+
+        self.deepseek.get_last_response(_on_text)
 
     # ================================================================
     # Инициализация первого запуска
@@ -436,6 +486,7 @@ class RPFormatterWindow(QMainWindow):
         self.output_editor.set_context(current_char, self.warning_prompt)
         self.output_editor.set_prompt_key(new_key)
         self._navigate_deepseek()
+        self._navigate_google_ai()
         self._push_avatars_to_webview()
 
     def _apply_settings_store(self, store: SettingsPromptsStore) -> None:
@@ -452,6 +503,8 @@ class RPFormatterWindow(QMainWindow):
         self.setting_titles = store.get_settings_titles()
         self.chat_urls = store.chat_urls_by_title()
         self.default_chat_url = store.default_chat_url
+        self.google_ai_urls: dict[str, str] = {}
+        self.default_google_ai_url: str = ""
         self.warning_prompts = store.warning_prompts_by_title()
 
     def _reload_settings_from_disk(self) -> None:
@@ -599,6 +652,108 @@ class RPFormatterWindow(QMainWindow):
         apply_panel_ui_fonts(self.editor_panel)
         apply_panel_ui_fonts(self.characters_panel)
 
+    # ================================================================
+    # Адаптивные размеры
+    # ================================================================
+
+    def _apply_responsive_sizes(self) -> None:
+        """Подгоняет пропорции сплиттеров под ширину экрана.
+
+        Решает две задачи:
+
+        1. **Горизонтальный сплиттер** — пропорции колонок зависят от
+           ширины экрана: на FullHD (1920) и на ультравайде (2560+)
+           «идеальные» доли разные, иначе на широком мониторе колонка
+           персонажей раздувается, а на FullHD — наоборот, зажимается.
+        2. **Внутренний вертикальный сплиттер панели персонажей** —
+           info-панель получает высоту «по контенту», список забирает
+           всё остальное. Без этого Qt делит высоту 50/50, и под
+           карточками info-панели остаётся пустота.
+        """
+        screen = QApplication.primaryScreen()
+        avail_w = screen.availableGeometry().width() if screen else 1920
+
+        # Доли колонок DeepSeek | Characters. Editor — остаток.
+        if avail_w >= 3200:
+            # Очень широкие (ultrawide 4K / 21:9 4K)
+            ds_ratio, ch_ratio = 0.24, 0.17
+        elif avail_w >= 2400:
+            # Ultrawide (2560x1080, 3440x1440 и т.п.)
+            ds_ratio, ch_ratio = 0.27, 0.19
+        elif avail_w >= 1600:
+            # FullHD
+            ds_ratio, ch_ratio = 0.30, 0.21
+        else:
+            # HD / ноутбуки 1366–1440
+            ds_ratio, ch_ratio = 0.33, 0.22
+
+        total_w = max(self.width(), avail_w)
+        ds = max(450, min(int(total_w * ds_ratio), 1100))
+        ch = max(300, min(int(total_w * ch_ratio), 560))
+        ed = max(500, total_w - ds - ch)
+
+        self._main_splitter.setSizes([ds, ed, ch])
+
+        # Внутренний вертикальный сплиттер CharactersPanel:
+        # info-панель = по контенту, список = всё остальное.
+        for sp in self.characters_panel.findChildren(QSplitter):
+            if sp.orientation() != Qt.Orientation.Vertical or sp.count() < 2:
+                continue
+            top = sp.widget(0)
+            target = self._measure_info_panel_height(top)
+            # Ограничиваем разумным максимумом, чтобы список не уехал за экран.
+            max_top = max(260, int(self.height() * 0.5))
+            target = min(target, max_top)
+            sp.setStretchFactor(0, 0)
+            sp.setStretchFactor(1, 1)
+            sp.setSizes([target, 10000])
+            break
+
+    def _measure_info_panel_height(self, top_widget: QWidget) -> int:
+        """Прикидывает высоту info-панели по её контенту.
+
+        Считает: высоту заголовков вне скролла + сумму высот карточек
+        внутри `QScrollArea` + отступы. Возвращает значение, близкое
+        к тому, сколько реально хочет показать панель.
+
+        Args:
+            top_widget: Верхний виджет вертикального сплиттера
+                (обычно :class:`CurrentCharacterInfoPanel`).
+        """
+        total = 32  # внешние отступы info-панели
+
+        # Заголовочная часть вне скролла: имя, бейдж возраста, роль.
+        layout = top_widget.layout()
+        if layout is not None:
+            for i in range(layout.count()):
+                item = layout.itemAt(i)
+                if item is None:
+                    continue
+                w = item.widget()
+                if w is not None and not isinstance(w, QScrollArea):
+                    total += max(
+                        w.sizeHint().height(),
+                        w.minimumSizeHint().height(),
+                    )
+
+        # Карточки внутри скролла: meta_card + notes_card.
+        for scroll in top_widget.findChildren(QScrollArea):
+            inner = scroll.widget()
+            if inner is None:
+                continue
+            inner_layout = inner.layout()
+            if inner_layout is not None:
+                for i in range(inner_layout.count()):
+                    item = inner_layout.itemAt(i)
+                    if item is None:
+                        continue
+                    w = item.widget()
+                    if w is not None:
+                        total += w.sizeHint().height() + 10  # отступ между карточками
+            break
+
+        return max(280, min(total, 600))
+
     def _navigate_deepseek(self) -> None:
         """Переводит WebView DeepSeek на URL текущего сеттинга.
 
@@ -607,6 +762,14 @@ class RPFormatterWindow(QMainWindow):
         """
         url = self.chat_urls.get(self.current_prompt_key) or self.default_chat_url
         self.deepseek.navigate(url)
+
+    def _navigate_google_ai(self) -> None:
+        """Переводит WebView Google AI на URL текущего сеттинга заранее в фоне."""
+        url = self.google_ai_urls.get(self.current_prompt_key) or self.default_google_ai_url
+        if hasattr(self.google_ai, "navigate"):
+            self.google_ai.navigate(url)
+        else:
+            self.google_ai.web_view.load(QUrl(url))
 
     def _send_to_deepseek(self, text: str) -> None:
         """Отправляет текст из редактора в чат DeepSeek.
@@ -658,13 +821,27 @@ class RPFormatterWindow(QMainWindow):
     # ================================================================
 
     def closeEvent(self, event) -> None:
-        """Сохраняет состояние перед закрытием окна.
+        """Сохраняет состояние и корректно завершает фоновые процессы.
 
-        Сейчас сохраняется только :class:`CharactersStore` — остальные
-        сторы пишут на диск сразу при изменении.
+        При закрытии окна необходимо:
+        1. Сохранить данные (CharactersStore).
+        2. Принудительно завершить глобальный Java-процесс LanguageTool.
+        3. Очистить очередь фоновых задач и дождаться их завершения,
+           чтобы Python-процесс не завис в диспетчере задач.
 
         Args:
             event: Событие закрытия Qt. Передаётся в базовый класс.
         """
+        # 1. Сохраняем сторы
         self.characters_store.save()
+
+        # 2. Останавливаем сервис проверки грамматики
+        from rpformatter.features.editor.services.language_checker import LanguageCheckerManager
+        LanguageCheckerManager.shutdown_shared_tool()
+
+        # 3. Очищаем пул потоков (предотвращает зависание main.exe)
+        pool = QThreadPool.globalInstance()
+        pool.clear()
+        pool.waitForDone(2000)  # Ждём до 2 секунд
+
         super().closeEvent(event)

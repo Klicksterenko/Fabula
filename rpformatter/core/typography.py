@@ -167,7 +167,6 @@ def _add_space_after_punctuation(text: str) -> str:
         text,
     )
 
-
 def improve_typography(text: str, options: TypographyOptions | None = None) -> str:
     """Применяет к тексту весь пайплайн типографики.
 

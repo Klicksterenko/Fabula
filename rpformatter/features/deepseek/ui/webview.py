@@ -60,17 +60,15 @@ import json
 
 from PySide6.QtCore import Qt, QUrl, QTimer
 from PySide6.QtWebChannel import QWebChannel
-from PySide6.QtWebEngineCore import QWebEnginePage
+from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineScript
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QMainWindow, QVBoxLayout, QWidget
 
 from rpformatter.app.theme import CHAT_QSS
 from ..domain.resources import js_dir, regenerate_template_path
 from ..services.bridge_installer import install_bridge
-from ..services.inter_response_guard import InterResponseGuard
 from ..services.js_loader import JsLoader
 from ..services.regenerate_clicker import RegenerateClicker
-from ..services.repetition_guard import RepetitionGuard
 from ..services.text_sender import TextSender
 from ..services.web_profile import create_deepseek_profile
 from ..services.world_state_bridge import WorldStateBridge
@@ -104,6 +102,16 @@ class DeepSeekWebContainer(QWidget):
         page = QWebEnginePage(profile, self)
 
         self.web_view = QWebEngineView(self)
+        interceptor_path = js_dir() / "history_interceptor.js"
+        if interceptor_path.exists() and not profile.scripts().find("rp_history_interceptor"):
+            script = QWebEngineScript()
+            script.setName("rp_history_interceptor")
+            script.setSourceCode(interceptor_path.read_text(encoding="utf-8"))
+            script.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentCreation)
+            script.setWorldId(QWebEngineScript.ScriptWorldId.MainWorld)
+            script.setRunsOnSubFrames(False)
+            profile.scripts().insert(script)
+
         self.web_view.setPage(page)
         self.web_view.setMinimumHeight(280)
         self.web_view.setZoomFactor(1.25)
@@ -137,18 +145,11 @@ class DeepSeekWebContainer(QWidget):
         layout.setSpacing(0)
         layout.addWidget(web_frame, stretch=1)
 
-        self._guard = RepetitionGuard(
-            window_size=150, ngram_size=3, threshold=5,
-            ttr_window=80, ttr_threshold=0.30,
-        )
-        self._reasoning_guard = RepetitionGuard(
-            window_size=120, ngram_size=3, threshold=5,
-            ttr_window=60, ttr_threshold=0.28,
-        )
-        self._inter_guard = InterResponseGuard(min_words=8)
-
         self._bridge.textStreamReceived.connect(self._on_text_stream)
-        self._bridge.reasoningStreamReceived.connect(self._on_reasoning_stream)
+
+        self._bridge.chatHistoryReceived.connect(self._on_chat_history)
+        self._chat_session_id: str = ""
+        self._chat_messages: list[dict] = []
 
         # Состояние recovery-машины.
         self._loop_handling_in_progress = False
@@ -196,7 +197,8 @@ class DeepSeekWebContainer(QWidget):
         соглашение фичи (см.
         :meth:`~rpformatter.features.deepseek.services.js_loader.JsLoader.load_all`).
         """
-        for script in self._js_loader.load_all():
+        black_list = ['history_interceptor.js']
+        for script in self._js_loader.load_all(black_list):
             self.web_view.page().runJavaScript(script)
 
     # ------------------------------ публичный API
@@ -218,9 +220,10 @@ class DeepSeekWebContainer(QWidget):
         self._last_url = qurl
 
         # При переходе на новый чат полностью очищаем историю
-        self._inter_guard = InterResponseGuard(min_words=8)
         self._last_content_text = ""
         self._pending_warning = ""
+        self._chat_session_id = ""
+        self._chat_messages = []
 
         self.web_view.load(qurl)
 
@@ -271,11 +274,81 @@ class DeepSeekWebContainer(QWidget):
 
         # Добавляем предыдущий ответ в историю (индексируем его N-граммы)
         if self._last_content_text:
-            self._inter_guard.add_to_history(self._last_content_text)
+            self._upsert_streamed_assistant_message(self._last_content_text)
             self._last_content_text = ""
 
-        self._guard.reset()
+        if text.strip():
+            self._chat_messages.append({
+                "id": None,
+                "parent_id": self._chat_messages[-1]["id"] if self._chat_messages else None,
+                "role": "user",
+                "content": text.strip(),
+                "thinking": "",
+                "inserted_at": None,
+            })
+
         self._text_sender.send(text, callback)
+
+    def _on_chat_history(self, payload: dict) -> None:
+        session_id = payload.get("session_id") or ""
+        msgs = payload.get("messages")
+        if not isinstance(msgs, list) or not msgs:
+            return
+
+        if session_id and session_id == self._chat_session_id and self._chat_messages:
+            existing_by_id = {m["id"]: m for m in self._chat_messages if m.get("id") is not None}
+            for m in msgs:
+                mid = m.get("id")
+                if mid is not None:
+                    existing_by_id[mid] = m
+            merged = sorted(existing_by_id.values(), key=lambda x: x.get("id") or 0)
+            self._chat_messages = merged
+        else:
+            self._chat_session_id = session_id
+            self._chat_messages = msgs
+
+        # История из базы/сети актуальна и полна — сбрасываем буфер стриминга,
+        # чтобы его обрывок не перезаписал полный текст последнего сообщения
+        self._last_content_text = ""
+
+        print(f"[RP History Python] Загружено сообщений в память: {len(self._chat_messages)}")
+
+    def get_all_messages(self) -> list[dict]:
+        """Возвращает актуальный список всех сообщений активной ветки диалога."""
+        result = [dict(m) for m in self._chat_messages]
+        live = self._last_content_text.strip()
+        if live:
+            if result and result[-1].get("role") == "assistant":
+                # Подменяем из стрима ТОЛЬКО если у сообщения ещё нет ID (идёт генерация)
+                # или контент в базе пустой, либо стрим реально длиннее
+                if result[-1].get("id") is None or len(live) > len(result[-1].get("content") or ""):
+                    result[-1]["content"] = live
+            else:
+                result.append({
+                    "id": None,
+                    "parent_id": result[-1]["id"] if result else None,
+                    "role": "assistant",
+                    "content": live,
+                    "thinking": "",
+                    "inserted_at": None,
+                })
+        return result
+
+    def _upsert_streamed_assistant_message(self, content: str) -> None:
+        text = content.strip()
+        if not text:
+            return
+        if self._chat_messages and self._chat_messages[-1].get("role") == "assistant" and self._chat_messages[-1].get("id") is None:
+            self._chat_messages[-1]["content"] = text
+        else:
+            self._chat_messages.append({
+                "id": None,
+                "parent_id": self._chat_messages[-1]["id"] if self._chat_messages else None,
+                "role": "assistant",
+                "content": text,
+                "thinking": "",
+                "inserted_at": None,
+            })
 
     def regenerate_response(self, callback=None) -> None:
         """Перегенерирует последний ответ DeepSeek.
@@ -347,24 +420,6 @@ class DeepSeekWebContainer(QWidget):
 
         self._last_content_text = text
 
-        # 1. Межответная проверка (быстрая, по N-граммам)
-        if self._inter_repetition_policy != "off":
-            match = self._inter_guard.check(text)
-            if match:
-                self._handle_inter_response_repetition(match)
-                return
-
-        # 2. Внутриответная проверка (зацикливание)
-        if self._guard.process_new_text(text):
-            self._handle_loop("content", self._guard.last_trigger)
-
-    def _on_reasoning_stream(self, text: str) -> None:
-        """Reasoning-поток: thinking-блок, до появления ответа."""
-        if self._loop_handling_in_progress:
-            return
-        if self._reasoning_guard.process_new_text(text):
-            self._handle_loop("reasoning", self._reasoning_guard.last_trigger)
-
     def _handle_inter_response_repetition(self, match) -> None:
         """Реакция на межответный повтор.
 
@@ -419,9 +474,6 @@ class DeepSeekWebContainer(QWidget):
 
     def _attempt_regenerate(self) -> None:
         """Сбрасывает состояние guard'ов и запускает перегенерацию."""
-        self._guard.reset()
-        self._reasoning_guard.reset()
-        self._inter_guard.reset_current()
         self._last_content_text = ""
         self._regenerate.regenerate(callback=self._on_regen_result)
 
@@ -436,9 +488,6 @@ class DeepSeekWebContainer(QWidget):
 
     def _escalate_to_correction(self) -> None:
         """Сбрасывает состояние guard'ов и отправляет OOC-коррекцию."""
-        self._guard.reset()
-        self._reasoning_guard.reset()
-        self._inter_guard.reset_current()
         self._last_content_text = ""
         self._inject_correction_prompt()
         QTimer.singleShot(2500, self._end_recovery)
@@ -557,3 +606,18 @@ class DeepSeekWebContainer(QWidget):
         if self._messages_since_nudge >= self._auto_nudge_interval:
             self._messages_since_nudge = 0
             self.nudge_conflict()
+
+    def get_last_response(self, callback) -> None:
+        """Возвращает в callback(text: str) последний ответ DeepSeek."""
+        if self._last_content_text.strip():
+            callback(self._last_content_text.strip())
+            return
+
+        js = """
+        (function() {
+            const blocks = document.querySelectorAll('.ds-markdown');
+            if (!blocks.length) return '';
+            return blocks[blocks.length - 1].innerText || '';
+        })();
+        """
+        self.web_view.page().runJavaScript(js, lambda res: callback((res or "").strip()))

@@ -114,6 +114,7 @@ class SettingsManagerWidget(QWidget):
         self._baseline = self._store.snapshot_entries()
         self._entries: list[SettingEntry] = deepcopy(self._baseline)
         self._default_chat_url = self._store.default_chat_url
+        self._default_google_ai_url = self._store.default_google_ai_url
         self._current_id: str | None = None
         self._dirty = False
         self._loading_form = False
@@ -160,10 +161,11 @@ class SettingsManagerWidget(QWidget):
             ``True``, если сохранение прошло успешно.
         """
         self._flush_form_to_entry()
-        default_url = self.default_url_edit.text().strip()
+        default_deepseek_url = self.default_url_edit.text().strip()
+        default_google_ai_url = self.default_google_url_edit.text().strip()
         try:
             renames = self._store.detect_renames(self._baseline, self._entries)
-            self._store.save(self._entries, default_url, renames=renames)
+            self._store.save(self._entries, default_deepseek_url, default_google_ai_url, renames=renames)
         except ValueError as exc:
             QMessageBox.warning(self, "Проверка", str(exc))
             return False
@@ -175,6 +177,8 @@ class SettingsManagerWidget(QWidget):
         self._entries = deepcopy(self._baseline)
         self._default_chat_url = self._store.default_chat_url
         self.default_url_edit.setText(self._default_chat_url)
+        self._default_google_ai_url = self._store.default_google_ai_url
+        self.default_google_url_edit.setText(self._default_google_ai_url)
         self._dirty = False
         self._rebuild_list(select_id=self._current_id)
         self._update_dirty_badge()
@@ -285,6 +289,13 @@ class SettingsManagerWidget(QWidget):
         self.default_url_edit.textChanged.connect(self._mark_dirty)
         layout.addWidget(self.default_url_edit)
 
+        layout.addWidget(section_title("URL Google AI по умолчанию"))
+        self.default_google_url_edit = QLineEdit()
+        self.default_google_url_edit.setPlaceholderText("https://google.com")
+        self.default_google_url_edit.setText(self._default_google_ai_url)
+        self.default_google_url_edit.textChanged.connect(self._mark_dirty)
+        layout.addWidget(self.default_google_url_edit)
+
         path_hint = field_hint(f"Файл: {self._store.path}")
         layout.addWidget(path_hint)
         return sidebar
@@ -352,6 +363,14 @@ class SettingsManagerWidget(QWidget):
         self.chat_url_edit.textChanged.connect(self._on_form_edited)
         layout.addWidget(self.chat_url_edit)
         layout.addWidget(field_hint("Пусто — используется URL по умолчанию из левой панели"))
+
+        layout.addSpacing(8)
+        layout.addWidget(section_title("Чат Google AI (OOC-контроль)"))
+        self.google_chat_url_edit = QLineEdit()
+        self.google_chat_url_edit.setPlaceholderText("Ссылка на чат Google AI для этого сеттинга")
+        self.google_chat_url_edit.textChanged.connect(self._on_form_edited)
+        layout.addWidget(self.google_chat_url_edit)
+        layout.addWidget(field_hint("Пусто — используется URL Google AI по умолчанию из левой панели"))
 
         layout.addStretch(1)
         return tab
@@ -534,6 +553,7 @@ class SettingsManagerWidget(QWidget):
         for widget in (
                 self.title_edit,
                 self.chat_url_edit,
+                self.google_chat_url_edit,
                 self.warning_edit,
                 self.dup_btn,
                 self.del_btn,
@@ -559,6 +579,7 @@ class SettingsManagerWidget(QWidget):
         if entry is None:
             self.title_edit.clear()
             self.chat_url_edit.clear()
+            self.google_chat_url_edit.clear()
             self.warning_edit.clear()
             self.preview_edit.clear()
             self.lore_section.set_entry(None)
@@ -572,6 +593,7 @@ class SettingsManagerWidget(QWidget):
         self._form_snapshots[entry.entry_id] = deepcopy(entry)
         self.title_edit.setText(entry.title)
         self.chat_url_edit.setText(entry.deepseek_chat_url)
+        self.google_chat_url_edit.setText(entry.google_ai_chat_url)
         self.warning_edit.setPlainText(entry.warning_prompt)
         self.preview_edit.clear()
         self.lore_section.set_entry(entry)
@@ -593,6 +615,7 @@ class SettingsManagerWidget(QWidget):
             return
         entry.title = self.title_edit.text().strip() or "Без названия"
         entry.deepseek_chat_url = self.chat_url_edit.text().strip()
+        entry.google_ai_chat_url = self.google_chat_url_edit.text().strip()
 
         item = self._list_item_for_id(self._current_id)
         if item is not None:
@@ -733,6 +756,7 @@ class SettingsManagerWidget(QWidget):
             return
         entry.title = snap.title
         entry.deepseek_chat_url = snap.deepseek_chat_url
+        entry.google_ai_chat_url = snap.google_ai_chat_url
         entry.warning_prompt = snap.warning_prompt
         entry.lore_characters = deepcopy(snap.lore_characters)
         entry.story_notes = deepcopy(snap.story_notes)
@@ -780,6 +804,7 @@ class SettingsManagerWidget(QWidget):
         copy = SettingEntry(
             title=f"{source.title} (копия)",
             deepseek_chat_url=source.deepseek_chat_url,
+            google_ai_chat_url=source.google_ai_chat_url,
             warning_prompt=source.warning_prompt,
             lore_characters=deepcopy(source.lore_characters),
             story_notes=list(source.story_notes),

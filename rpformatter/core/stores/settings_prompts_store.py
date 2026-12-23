@@ -180,6 +180,7 @@ class SettingEntry:
 
     title: str
     deepseek_chat_url: str = ""
+    google_ai_chat_url: str = ""
     warning_prompt: str = ""
     entry_id: str = field(default_factory=lambda: str(uuid.uuid4()))
     lore_characters: list[LoreCharacter] = field(default_factory=list)
@@ -191,6 +192,7 @@ class SettingEntry:
         return {
             "title": self.title.strip(),
             "deepseek_chat_url": self.deepseek_chat_url.strip(),
+            "google_ai_chat_url": self.google_ai_chat_url.strip(),
             "warning_prompt": self.warning_prompt,
             "lore_characters": [c.to_dict() for c in self.lore_characters],
             "story_notes": [n.to_dict() for n in self.story_notes],
@@ -220,6 +222,7 @@ class SettingEntry:
         return cls(
             title=str(data.get("title", "")).strip(),
             deepseek_chat_url=str(data.get("deepseek_chat_url", "") or "").strip(),
+            google_ai_chat_url=str(data.get("google_ai_chat_url", "") or "").strip(),
             warning_prompt=str(data.get("warning_prompt", "") or ""),
             entry_id=entry_id or str(uuid.uuid4()),
             lore_characters=lore,
@@ -342,7 +345,10 @@ class SettingsPromptsStore:
 
     def __init__(self) -> None:
         self.default_chat_url: str = "https://chat.deepseek.com/"
-        """URL чата по умолчанию для сеттингов без своего адреса."""
+        """URL чата в DeepSeek по умолчанию для сеттингов без своего адреса."""
+
+        self.default_google_ai_url: str = "https://google.com/ai"
+        """URL чата в Google AI по умолчанию для сеттингов без своего адреса."""
 
         self.entries: list[SettingEntry] = []
         """Загруженные сеттинги. Прямая мутация допустима, но требует
@@ -365,22 +371,41 @@ class SettingsPromptsStore:
         сеттинг (:meth:`~rpformatter.app.window.RPFormatterWindow._ensure_initial_setting`).
         """
         self.default_chat_url = "https://chat.deepseek.com/"
+        self.default_google_ai_url = "https://google.com/ai"
         self.entries = []
         if not self._path.exists():
             return
 
-        with open(self._path, encoding="utf-8") as handle:
-            data = json.load(handle)
+        try:
+            with open(self._path, encoding="utf-8") as handle:
+                data = json.load(handle)
+        except (OSError, json.JSONDecodeError):
+            try:
+                self._path.replace(self._path.with_suffix(".json.bad"))
+            except OSError:
+                pass
+            return
 
         if not isinstance(data, dict):
             return
 
-        default = str(data.get("default_deepseek_chat_url", "")).strip()
-        self.default_chat_url = default or self.default_chat_url
+        default_ds = str(data.get("default_deepseek_chat_url", "")).strip()
+        self.default_chat_url = default_ds or self.default_chat_url
+
+        default_gai = str(data.get("default_google_ai_chat_url", "")).strip()
+        self.default_google_ai_url = default_gai or self.default_google_ai_url
 
         for item in data.get("settings", []):
             if isinstance(item, dict) and item.get("title"):
                 self.entries.append(SettingEntry.from_dict(item))
+
+    def google_ai_urls_by_title(self) -> dict[str, str]:
+        """Карта «название сеттинга → URL чата Google AI»."""
+        return {
+            e.title: (e.google_ai_chat_url or self.default_google_ai_url)
+            for e in self.entries
+            if e.title
+        }
 
     # ----------------------------------------------------------------
     # Геттеры
@@ -434,6 +459,7 @@ class SettingsPromptsStore:
             self,
             entries: list[SettingEntry],
             default_chat_url: str,
+            default_google_ai_url: str = "",
             *,
             renames: dict[str, str] | None = None,
     ) -> None:
@@ -466,7 +492,9 @@ class SettingsPromptsStore:
 
         payload = {
             "default_deepseek_chat_url": (default_chat_url or "").strip()
-                                         or "https://chat.deepseek.com/",
+                                         or "https://deepseek.com",
+            "default_google_ai_chat_url": (default_google_ai_url or "").strip()
+                                          or "https://google.com",
             "settings": [e.to_dict() for e in entries],
         }
 
@@ -479,6 +507,7 @@ class SettingsPromptsStore:
         tmp.replace(self._path)
 
         self.default_chat_url = payload["default_deepseek_chat_url"]
+        self.default_google_ai_url = payload["default_google_ai_chat_url"]
         self.entries = deepcopy(entries)
 
         if renames:

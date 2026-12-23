@@ -55,6 +55,9 @@ class WorldStateBridge(QObject):
     reasoningStreamReceived = Signal(str)
     """Эмитится с текстом reasoning-блока (thinking) для анализа."""
 
+    chatHistoryReceived = Signal(dict)
+    """Эмитится при загрузке полной ветки сообщений чата DeepSeek."""
+
     @Slot(str)
     def postMessage(self, payload_json: str) -> None:
         """Принимает сообщение от JS и эмитит сигнал, если формат верный.
@@ -87,3 +90,8 @@ class WorldStateBridge(QObject):
 
         elif data.get("type") == "reasoningStreamUpdate":
             self.reasoningStreamReceived.emit(data.get("content", ""))
+
+        elif data.get("type") == "chatHistoryUpdate":
+            content = data.get("content")
+            if isinstance(content, dict):
+                self.chatHistoryReceived.emit(content)

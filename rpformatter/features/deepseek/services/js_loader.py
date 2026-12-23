@@ -51,7 +51,7 @@ class JsLoader:
             print(f"[DeepSeek] JS file not found: {path}")
             return ""
 
-    def load_all(self) -> list[str]:
+    def load_all(self, black_list: list[str] | None) -> list[str]:
         """Читает все файлы из директории в алфавитном порядке.
 
         Порядок инъекции важен: скрипты могут зависеть друг от друга
@@ -69,8 +69,10 @@ class JsLoader:
         """
         if not self._dir.is_dir():
             return []
-        return [
-            content
-            for path in sorted(self._dir.iterdir())
-            if path.is_file() and (content := self.load(path.name))
-        ]
+
+        content_list = []
+        for path in sorted(self._dir.iterdir()):
+            if path.is_file() and path.name not in black_list:
+                content_list.append(self.load(path.name))
+
+        return content_list

@@ -543,7 +543,8 @@ class OutputEditor(QWidget):
         :meth:`build_final` ничего не сделал (пустой текст или не
         вкладка редактора), очистки не будет.
         """
-        self.build_final()
+        if not self.build_final():
+            return
 
         editor = self.tab_manager.active_editor()
         if editor is None:
@@ -555,7 +556,7 @@ class OutputEditor(QWidget):
         self.send_to_deepseek_requested.emit(text)
         editor.clear()
 
-    def build_final(self) -> None:
+    def build_final(self) -> bool:
         """Применяет типографику, добавляет warning, копирует в буфер.
 
         Работает только для вкладки «Редактор» — заметки не собираются.
@@ -573,14 +574,14 @@ class OutputEditor(QWidget):
         """
         editor = self.tab_manager.active_editor()
         if editor is None:
-            return
+            return False
         # Работает только для вкладки "Редактор"
         if not self.tab_manager.is_editor_tab():
-            return
+            return False
 
         raw = editor.toPlainText().rstrip()
         if not raw:
-            return
+            return False
 
         final = formatting.apply_typography(
             raw_text=raw,
@@ -595,6 +596,7 @@ class OutputEditor(QWidget):
         editor.setPlainText(final)
         editor.selectAll()
         QApplication.clipboard().setText(final)
+        return True
 
     # ----------------------------------------------------------------------
     # История
