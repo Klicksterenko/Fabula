@@ -20,15 +20,12 @@ from PySide6.QtWidgets import (
     QLabel,
     QListWidget,
     QListWidgetItem,
-    QSplitter,
     QVBoxLayout,
     QWidget,
 )
-
 from rpformatter.app.theme import (
     CHARACTERS_QSS,
     FONT_PT_BODY,
-    SPLITTER_QSS,
     apply_panel_ui_fonts,
     ui_font,
 )
@@ -46,8 +43,8 @@ class CharactersPanel(QWidget):
     :attr:`~rpformatter.core.stores.characters_store.CharactersStore.characters_list_updated`
     после сохранения настроек.
 
-    Внутри — вертикальный сплиттер: сверху информация о выбранном
-    персонаже, снизу список всех. Пропорции 2:3.
+    Сверху карточка персонажа по высоте содержимого, список занимает
+    всё остальное.
     """
 
     character_selected = Signal(str)
@@ -85,17 +82,12 @@ class CharactersPanel(QWidget):
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
-        layout.setSpacing(0)
+        layout.setSpacing(8)
 
-        self._splitter = QSplitter(Qt.Orientation.Vertical)
-        self._splitter.setChildrenCollapsible(False)
-        self._splitter.setStyleSheet(SPLITTER_QSS)
-        layout.addWidget(self._splitter, stretch=1)
-
-        # Верх — детальная информация о выбранном персонаже
+        # Верх — карточка персонажа (высота по содержимому)
         self.details_panel = CurrentCharacterInfoPanel(self._store)
         self.details_panel.details_updated.connect(self._on_details_updated)
-        self._splitter.addWidget(self.details_panel)
+        layout.addWidget(self.details_panel)
 
         # Низ — список управляемых персонажей
         list_container = QWidget()
@@ -105,7 +97,11 @@ class CharactersPanel(QWidget):
 
         lbl_chars = QLabel("Список персонажей")
         lbl_chars.setObjectName("rp_sidebar_section")
-        lbl_chars.setStyleSheet(CHARACTERS_QSS)
+        lbl_chars.setStyleSheet(
+            "color: #7c7c7c; background: transparent; padding: 0; "
+            "font-size: 11pt; font-weight: 600;"
+        )
+        lbl_chars.setIndent(17)
         list_layout.addWidget(lbl_chars)
 
         self.char_list = QListWidget()
@@ -116,10 +112,7 @@ class CharactersPanel(QWidget):
         self.char_list.itemDoubleClicked.connect(self._on_item_double_clicked)
 
         list_layout.addWidget(self.char_list, stretch=1)
-        self._splitter.addWidget(list_container)
-
-        self._splitter.setStretchFactor(0, 2)
-        self._splitter.setStretchFactor(1, 3)
+        layout.addWidget(list_container, stretch=1)
 
         # Мгновенное обновление при изменении лорбука из настроек
         self._store.characters_list_updated.connect(self._on_characters_list_updated)

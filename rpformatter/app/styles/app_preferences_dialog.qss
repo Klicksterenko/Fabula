@@ -28,10 +28,6 @@ QTabBar::tab:selected {
     border-color: #3b3b3b;
 }
 
-QTabBar::tab:hover:!selected {
-    background-color: #181818;
-}
-
 QLabel {
     color: #f5f5f5;
 }

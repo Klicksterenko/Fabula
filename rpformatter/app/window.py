@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QSplitter,
     QVBoxLayout,
-    QWidget, QTabWidget, QScrollArea,
+    QWidget, QTabWidget,
 )
 
 from rpformatter.app.theme import (
@@ -657,18 +657,10 @@ class RPFormatterWindow(QMainWindow):
     # ================================================================
 
     def _apply_responsive_sizes(self) -> None:
-        """Подгоняет пропорции сплиттеров под ширину экрана.
+        """Подгоняет пропорции сплиттера под ширину экрана.
 
-        Решает две задачи:
-
-        1. **Горизонтальный сплиттер** — пропорции колонок зависят от
-           ширины экрана: на FullHD (1920) и на ультравайде (2560+)
-           «идеальные» доли разные, иначе на широком мониторе колонка
-           персонажей раздувается, а на FullHD — наоборот, зажимается.
-        2. **Внутренний вертикальный сплиттер панели персонажей** —
-           info-панель получает высоту «по контенту», список забирает
-           всё остальное. Без этого Qt делит высоту 50/50, и под
-           карточками info-панели остаётся пустота.
+        Пропорции колонок зависят от ширины экрана: иначе на широком
+        мониторе колонка персонажей раздувается, а на FullHD зажимается.
         """
         screen = QApplication.primaryScreen()
         avail_w = screen.availableGeometry().width() if screen else 1920
@@ -693,66 +685,6 @@ class RPFormatterWindow(QMainWindow):
         ed = max(500, total_w - ds - ch)
 
         self._main_splitter.setSizes([ds, ed, ch])
-
-        # Внутренний вертикальный сплиттер CharactersPanel:
-        # info-панель = по контенту, список = всё остальное.
-        for sp in self.characters_panel.findChildren(QSplitter):
-            if sp.orientation() != Qt.Orientation.Vertical or sp.count() < 2:
-                continue
-            top = sp.widget(0)
-            target = self._measure_info_panel_height(top)
-            # Ограничиваем разумным максимумом, чтобы список не уехал за экран.
-            max_top = max(260, int(self.height() * 0.5))
-            target = min(target, max_top)
-            sp.setStretchFactor(0, 0)
-            sp.setStretchFactor(1, 1)
-            sp.setSizes([target, 10000])
-            break
-
-    def _measure_info_panel_height(self, top_widget: QWidget) -> int:
-        """Прикидывает высоту info-панели по её контенту.
-
-        Считает: высоту заголовков вне скролла + сумму высот карточек
-        внутри `QScrollArea` + отступы. Возвращает значение, близкое
-        к тому, сколько реально хочет показать панель.
-
-        Args:
-            top_widget: Верхний виджет вертикального сплиттера
-                (обычно :class:`CurrentCharacterInfoPanel`).
-        """
-        total = 32  # внешние отступы info-панели
-
-        # Заголовочная часть вне скролла: имя, бейдж возраста, роль.
-        layout = top_widget.layout()
-        if layout is not None:
-            for i in range(layout.count()):
-                item = layout.itemAt(i)
-                if item is None:
-                    continue
-                w = item.widget()
-                if w is not None and not isinstance(w, QScrollArea):
-                    total += max(
-                        w.sizeHint().height(),
-                        w.minimumSizeHint().height(),
-                    )
-
-        # Карточки внутри скролла: meta_card + notes_card.
-        for scroll in top_widget.findChildren(QScrollArea):
-            inner = scroll.widget()
-            if inner is None:
-                continue
-            inner_layout = inner.layout()
-            if inner_layout is not None:
-                for i in range(inner_layout.count()):
-                    item = inner_layout.itemAt(i)
-                    if item is None:
-                        continue
-                    w = item.widget()
-                    if w is not None:
-                        total += w.sizeHint().height() + 10  # отступ между карточками
-            break
-
-        return max(280, min(total, 600))
 
     def _navigate_deepseek(self) -> None:
         """Переводит WebView DeepSeek на URL текущего сеттинга.

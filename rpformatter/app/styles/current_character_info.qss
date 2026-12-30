@@ -1,76 +1,39 @@
-QWidget#rp_current_character_info {
-    background-color: transparent;
+QWidget#rp_current_character_info,
+QWidget#details_content,
+QScrollArea#details_scroll,
+QScrollArea#details_scroll > QWidget {
+    background: transparent;
     border: none;
-    border-radius: 6px;
 }
 
 QWidget#rp_current_character_info QLabel {
-    color: #f5f5f5;
+    color: #e8e8e8;
+    background: transparent;
+}
+
+QFrame#divider {
+    background: #222222;
+    border: none;
 }
 
 QWidget#rp_current_character_info QLabel#character_name {
-    font-size: 20pt;
+    color: #ffffff;
+    font-size: 17pt;
     font-weight: 700;
-    color: #ffffff;
 }
 
-QWidget#rp_current_character_info QGroupBox {
-    font-size: 16pt;
-    font-weight: 600;
-    color: #9ca3af;
-    background-color: #1a1a1a;
-    border: 1px solid #333333;
-    border-radius: 6px;
-    margin-top: 12px;
-    padding-top: 8px;
+QWidget#rp_current_character_info QLabel#subtitle,
+QWidget#rp_current_character_info QLabel#meta_key {
+    color: #7c7c7c;
+    font-size: 11pt;
 }
 
-QWidget#rp_current_character_info QGroupBox::title {
-    subcontrol-origin: margin;
-    left: 12px;
-    padding: 0 6px;
+QWidget#rp_current_character_info QLabel#meta_value,
+QWidget#rp_current_character_info QLabel#notes_text {
+    font-size: 12pt;
 }
 
-QWidget#rp_current_character_info QLineEdit#character_age_input {
-    padding: 8px;
-    font-size: 16pt;
-    background: #111111;
-    border: 1px solid #222222;
-    border-radius: 4px;
-}
-
-QWidget#rp_current_character_info QGroupBox#current_outfit_group {
-    background: #090909;
-}
-
-QWidget#rp_current_character_info QListWidget {
-    background-color: #111111;
-    border: 1px solid #333333;
-    border-radius: 4px;
-    color: #f5f5f5;
-    outline: none;
-    font-size: 16pt;
-}
-
-QWidget#rp_current_character_info QListWidget::item {
-    padding: 10px 12px;
-}
-
-QWidget#rp_current_character_info QListWidget::item:selected {
-    background-color: #2a2a2a;
-    color: #ffffff;
-}
-
-QWidget#rp_current_character_info QPushButton {
-    background-color: #2a2a2a;
-    color: #ffffff;
-    border: none;
-    border-radius: 4px;
-    padding: 8px 16px;
-    font-size: 16pt;
-    font-weight: 500;
-}
-
-QWidget#rp_current_character_info QPushButton:hover {
-    background-color: #3a3a3a;
+QWidget#rp_current_character_info QLabel#empty_hint {
+    color: #6b6b6b;
+    padding: 24px 0;
 }
