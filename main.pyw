@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QApplication
 from rpformatter.app.window import RPFormatterWindow
 from rpformatter.app.theme import apply_dark_theme
 from rpformatter.core.stores.app_preferences_store import AppPreferencesStore
+from rpformatter.app.update_controller import UpdateController
 
 
 def resource_path(relative_path: str) -> Path:
@@ -52,4 +53,5 @@ if __name__ == "__main__":
     apply_dark_theme(app, prefs_store.preferences)
     window = RPFormatterWindow(prefs_store=prefs_store)
     window.show()
+    UpdateController(window).check()
     sys.exit(app.exec())

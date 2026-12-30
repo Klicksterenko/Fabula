@@ -65,7 +65,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QMainWindow, QVBoxLayout, QWidget
 
 from rpformatter.app.theme import CHAT_QSS
-from ..domain.resources import js_dir, regenerate_template_path
+from ..domain.resources import js_dir
 from ..services.bridge_installer import install_bridge
 from ..services.js_loader import JsLoader
 from ..services.regenerate_clicker import RegenerateClicker
@@ -126,9 +126,7 @@ class DeepSeekWebContainer(QWidget):
 
         self._js_loader = JsLoader(js_dir())
         self._text_sender = TextSender(self.web_view, self._js_loader)
-        self._regenerate = RegenerateClicker(
-            self.web_view, regenerate_template_path()
-        )
+        self._regenerate = RegenerateClicker(self.web_view)
 
         self.web_view.loadFinished.connect(self._on_page_loaded)
 
