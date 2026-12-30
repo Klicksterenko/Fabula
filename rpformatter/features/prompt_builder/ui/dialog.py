@@ -213,9 +213,6 @@ class PromptBuilderDialog(QDialog):
             "По умолчанию (модель решает сама)", ThinkingMode.DEFAULT
         )
         self.thinking_combo.addItem(
-            "Погружение в персонажа (〖角色沉浸要求〗)", ThinkingMode.IMMERSION
-        )
-        self.thinking_combo.addItem(
             "Чистый анализ (〖思维模式要求〗)", ThinkingMode.PURE_ANALYSIS
         )
         self.thinking_combo.currentIndexChanged.connect(self._refresh_preview)
@@ -307,9 +304,7 @@ class PromptBuilderDialog(QDialog):
 
     def _refresh_preview(self) -> None:
         """Пересобирает предпросмотр из текущего состояния формы."""
-        config = self._collect_config()
-        self._config = config
-        text = self._builder.build(config)
+        text = self._builder.build(self._collect_config())
         self.preview_edit.setPlainText(text)
 
     def _on_create(self) -> None:
