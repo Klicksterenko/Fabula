@@ -293,20 +293,9 @@ class DeepSeekWebContainer(QWidget):
         if not isinstance(msgs, list) or not msgs:
             return
 
-        if session_id and session_id == self._chat_session_id and self._chat_messages:
-            existing_by_id = {m["id"]: m for m in self._chat_messages if m.get("id") is not None}
-            for m in msgs:
-                mid = m.get("id")
-                if mid is not None:
-                    existing_by_id[mid] = m
-            merged = sorted(existing_by_id.values(), key=lambda x: x.get("id") or 0)
-            self._chat_messages = merged
-        else:
-            self._chat_session_id = session_id
-            self._chat_messages = msgs
+        self._chat_session_id = session_id
+        self._chat_messages = [dict(m) for m in msgs]
 
-        # История из базы/сети актуальна и полна — сбрасываем буфер стриминга,
-        # чтобы его обрывок не перезаписал полный текст последнего сообщения
         self._last_content_text = ""
 
         print(f"[RP History Python] Загружено сообщений в память: {len(self._chat_messages)}")

@@ -4,6 +4,7 @@
     window.__rpHistoryInterceptorInstalled = true;
 
     window.__rpLastHistoryPayload = null;
+    window.__rpLastHistorySignature = '';
 
     function flushHistoryToPython() {
         if (!window.__rpLastHistoryPayload) return;
@@ -20,7 +21,6 @@
         }
     }
 
-    // Извлекает текст и мысли из современной структуры fragments или legacy-полей
     function parseMessageFields(m) {
         let content = '';
         let thinking = '';
@@ -32,7 +32,6 @@
                 if (type === 'THINK') {
                     thinking += (thinking ? '\n' : '') + frag.content;
                 } else {
-                    // REQUEST, RESPONSE и прочие текстовые блоки
                     content += (content ? '\n' : '') + frag.content;
                 }
             }
@@ -54,9 +53,7 @@
 
         const byId = new Map();
         for (const m of messages) {
-            if (m && m.message_id != null) {
-                byId.set(m.message_id, m);
-            }
+            if (m && m.message_id != null) byId.set(m.message_id, m);
         }
 
         let branch = [];
@@ -70,9 +67,7 @@
         }
         branch.reverse();
 
-        if (branch.length === 0) {
-            branch = messages;
-        }
+        if (branch.length === 0) branch = messages;
 
         const normalized = branch.map(m => {
             const { content, thinking } = parseMessageFields(m);
@@ -81,16 +76,13 @@
                 id: m.message_id,
                 parent_id: m.parent_id ?? null,
                 role: (rawRole === 'USER' || rawRole === 'REQUEST') ? 'user' : 'assistant',
-                content: content,
-                thinking: thinking,
+                content,
+                thinking,
                 inserted_at: m.inserted_at || null
             };
         });
 
-        return {
-            session_id: sessionId,
-            messages: normalized
-        };
+        return { session_id: sessionId, messages: normalized };
     }
 
     function getSessionIdFromUrl() {
@@ -98,18 +90,38 @@
         return m ? m[1] : '';
     }
 
-    function handleHistoryJson(data, sourceLabel) {
-        const parsed = extractActiveBranch(data);
-        if (parsed && parsed.messages.length > 0) {
-            if (!parsed.session_id) parsed.session_id = getSessionIdFromUrl();
-            console.log(`[RP History] Получено из ${sourceLabel}:`, parsed.messages.length, 'сообщ.');
-            window.__rpLastHistoryPayload = parsed;
-            flushHistoryToPython();
-        }
+    function makeHistorySignature(parsed) {
+        if (!parsed || !parsed.messages.length) return '';
+        const last = parsed.messages[parsed.messages.length - 1];
+        return [
+            parsed.session_id || '',
+            parsed.messages.length,
+            last.id ?? '',
+            (last.content || '').length
+        ].join(':');
     }
 
-    // 1. Чтение из IndexedDB ('deepseek-chat' -> 'history-message')
-    function loadFromIndexedDB(retries = 6) {
+    function handleHistoryJson(data, sourceLabel, expectChange = false, retriesLeft = 0) {
+        const parsed = extractActiveBranch(data);
+        if (!parsed || parsed.messages.length === 0) return;
+        if (!parsed.session_id) parsed.session_id = getSessionIdFromUrl();
+
+        const sig = makeHistorySignature(parsed);
+
+        // Если ждём изменения после генерации, но запись в IndexedDB ещё старая —
+        // ретраим чтение, а не отправляем старую ветку в Python.
+        if (expectChange && sig === window.__rpLastHistorySignature && retriesLeft > 0) {
+            setTimeout(() => loadFromIndexedDB(retriesLeft - 1, true), 600);
+            return;
+        }
+
+        window.__rpLastHistorySignature = sig;
+        console.log(`[RP History] Получено из ${sourceLabel}:`, parsed.messages.length, 'сообщ.');
+        window.__rpLastHistoryPayload = parsed;
+        flushHistoryToPython();
+    }
+
+    function loadFromIndexedDB(retries = 6, expectChange = false) {
         const sessionId = getSessionIdFromUrl();
         if (!sessionId || !window.indexedDB) return;
 
@@ -129,10 +141,12 @@
                     const record = ev.target.result;
                     db.close();
                     if (!record || !record.data) {
-                        if (retries > 0) setTimeout(() => loadFromIndexedDB(retries - 1), 600);
+                        if (retries > 0) {
+                            setTimeout(() => loadFromIndexedDB(retries - 1, expectChange), 600);
+                        }
                         return;
                     }
-                    handleHistoryJson(record.data, 'IndexedDB');
+                    handleHistoryJson(record.data, 'IndexedDB', expectChange, retries);
                 };
                 getReq.onerror = function () { db.close(); };
             };
@@ -141,7 +155,110 @@
         }
     }
 
-    // 2. Перехват window.fetch (история + завершение генерации)
+    let _rpHistorySyncTimer = null;
+    let _rpPendingExpectChange = false;
+    let _rpLastPath = location.pathname;
+    let _rpWasGenerating = false;
+    let _rpObsCheckTimer = null;
+
+    function _rpIsGenerating() {
+        const btn = document.querySelector(
+            'div[role="button"].ds-button--circle, ' +
+            'div[role="button"][aria-label*="Stop" i], ' +
+            'div[role="button"][aria-label*="Останов" i]'
+        );
+        return !!btn && btn.getAttribute('aria-disabled') !== 'true';
+    }
+
+    function _rpScheduleHistorySync(delay = 700, expectChange = true) {
+        _rpPendingExpectChange = _rpPendingExpectChange || expectChange;
+        clearTimeout(_rpHistorySyncTimer);
+        _rpHistorySyncTimer = setTimeout(() => {
+            const expect = _rpPendingExpectChange;
+            _rpPendingExpectChange = false;
+            loadFromIndexedDB(5, expect);
+        }, delay);
+    }
+
+    function _rpCheckDomState() {
+        if (location.pathname !== _rpLastPath) {
+            _rpLastPath = location.pathname;
+            window.__rpLastHistoryPayload = null;
+            window.__rpLastHistorySignature = '';
+            window.__rpLastAssistantNode = null;
+            _rpWasGenerating = false;
+            _rpScheduleHistorySync(600, true);
+            return;
+        }
+
+        const generating = _rpIsGenerating();
+        const assistants = document.querySelectorAll('.ds-assistant-message-main-content');
+        const lastAssistant = assistants[assistants.length - 1] || null;
+
+        if (_rpWasGenerating && !generating) {
+            _rpScheduleHistorySync(800, true);
+        }
+
+        if (lastAssistant && lastAssistant !== window.__rpLastAssistantNode && !generating) {
+            window.__rpLastAssistantNode = lastAssistant;
+            _rpScheduleHistorySync(900, true);
+        }
+
+        _rpWasGenerating = generating;
+    }
+
+    function _rpInstallHistoryObservers() {
+        if (window.__rpHistoryObserversInstalled) return;
+        window.__rpHistoryObserversInstalled = true;
+
+        const target = document.body || document.documentElement;
+
+        const observer = new MutationObserver(() => {
+            if (_rpObsCheckTimer) return;
+            _rpObsCheckTimer = setTimeout(() => {
+                _rpObsCheckTimer = null;
+                _rpCheckDomState();
+            }, 150);
+        });
+
+        observer.observe(target, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['class', 'aria-disabled']
+        });
+
+        for (const method of ['pushState', 'replaceState']) {
+            const orig = history[method];
+            if (!orig) continue;
+            history[method] = function (...args) {
+                const result = orig.apply(this, args);
+                setTimeout(() => {
+                    if (location.pathname !== _rpLastPath) {
+                        _rpLastPath = location.pathname;
+                        window.__rpLastHistoryPayload = null;
+                        window.__rpLastHistorySignature = '';
+                        window.__rpLastAssistantNode = null;
+                        _rpWasGenerating = false;
+                        _rpScheduleHistorySync(600, true);
+                    }
+                }, 100);
+                return result;
+            };
+        }
+
+        window.addEventListener('popstate', () => {
+            if (location.pathname !== _rpLastPath) {
+                _rpLastPath = location.pathname;
+                window.__rpLastHistoryPayload = null;
+                window.__rpLastHistorySignature = '';
+                window.__rpLastAssistantNode = null;
+                _rpWasGenerating = false;
+                _rpScheduleHistorySync(600, true);
+            }
+        });
+    }
+
     const origFetch = window.fetch;
     window.fetch = async function (...args) {
         const url = typeof args[0] === 'string' ? args[0] : (args[0]?.url || '');
@@ -151,11 +268,14 @@
             if (url.includes('history_messages')) {
                 const clone = response.clone();
                 clone.json().then(data => handleHistoryJson(data, 'fetch')).catch(() => {});
-            } else if (url.includes('/chat/completion') || url.includes('/chat/continue')) {
-                // После завершения SSE-стрима DeepSeek сохраняет полный ответ в IndexedDB
+            } else if (
+                url.includes('/chat/completion') ||
+                url.includes('/chat/continue') ||
+                url.includes('/chat/regenerate')
+            ) {
                 const clone = response.clone();
                 clone.text().then(() => {
-                    setTimeout(() => loadFromIndexedDB(2), 500);
+                    setTimeout(() => loadFromIndexedDB(2, true), 500);
                 }).catch(() => {});
             }
         } catch (_) {}
@@ -163,7 +283,6 @@
         return response;
     };
 
-    // 3. Перехват XHR как фоллбэк
     const origOpen = XMLHttpRequest.prototype.open;
     const origSend = XMLHttpRequest.prototype.send;
 
@@ -185,15 +304,24 @@
         return origSend.apply(this, args);
     };
 
+    // Единая точка инициализации — без дублирования внизу файла
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => setTimeout(() => loadFromIndexedDB(), 300));
+        document.addEventListener('DOMContentLoaded', () => {
+            setTimeout(() => {
+                _rpInstallHistoryObservers();
+                loadFromIndexedDB(3, false);
+            }, 300);
+        });
     } else {
-        setTimeout(() => loadFromIndexedDB(), 300);
+        setTimeout(() => {
+            _rpInstallHistoryObservers();
+            loadFromIndexedDB(3, false);
+        }, 300);
     }
 
     window.__rpRefreshHistory = function () {
-        loadFromIndexedDB(2);
+        loadFromIndexedDB(2, true);
     };
 
-    console.log('[RP History] history_interceptor.js (fragments + fetch + IndexedDB) installed');
+    console.log('[RP History] history_interceptor.js (fragments + fetch + IndexedDB + observer) installed');
 })();
