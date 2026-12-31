@@ -6,11 +6,14 @@ import subprocess
 import sys
 import threading
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, QSettings, Signal
 from PySide6.QtWidgets import QMessageBox, QWidget
 
 from rpformatter import __version__
 from rpformatter.core import updates
+from rpformatter.features.whats_new.ui.dialog import WhatsNewDialog
+
+_SEEN_KEY = "whats_new/seen_version"
 
 
 class UpdateController(QObject):
@@ -19,6 +22,7 @@ class UpdateController(QObject):
     _found = Signal(object)
     _downloaded = Signal(object)
     _failed = Signal(str)
+    _notes = Signal(object)
 
     def __init__(self, window: QWidget) -> None:
         super().__init__(window)
@@ -26,11 +30,34 @@ class UpdateController(QObject):
         self._found.connect(self._ask)
         self._downloaded.connect(self._install)
         self._failed.connect(self._report)
+        self._notes.connect(self._show_notes)
+        self._settings = QSettings("RPFormatter", "App")
 
     def check(self) -> None:
         """Запускает проверку. В режиме разработки ничего не делает."""
         if getattr(sys, "frozen", False):
             threading.Thread(target=self._check_worker, daemon=True).start()
+            seen = str(self._settings.value(_SEEN_KEY, "") or "")
+            if seen != __version__:
+                threading.Thread(
+                    target=self._notes_worker, args=(seen,), daemon=True
+                ).start()
+
+    def _notes_worker(self, seen: str) -> None:
+        try:
+            # без отметки о прошлой версии берём только текущий релиз
+            notes = updates.fetch_notes(seen or "0.0.0", __version__)
+            if not seen:
+                notes = [n for n in notes if n.version == __version__]
+        except Exception as exc:  # нет сети: покажем в следующий раз
+            print(f"[WhatsNew] не удалось получить описание: {exc}")
+            return
+        self._notes.emit(notes)
+
+    def _show_notes(self, notes: list) -> None:
+        if notes:
+            WhatsNewDialog(notes, self._window).exec()
+        self._settings.setValue(_SEEN_KEY, __version__)
 
     def _check_worker(self) -> None:
         try:

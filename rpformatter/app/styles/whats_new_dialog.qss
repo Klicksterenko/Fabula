@@ -1,0 +1,52 @@
+/* px вместо pt: глобальные 14–16pt приложения здесь слишком крупные */
+QDialog#WhatsNewDialog { background-color: #0f0f11; }
+QDialog#WhatsNewDialog QWidget { font-size: 14px; }
+
+QFrame#WhatsNewStage {
+    background: qradialgradient(cx:0.08, cy:0, radius:0.75, fx:0.08, fy:0,
+        stop:0 #4a4a52, stop:0.45 #1c1c20, stop:1 #09090a);
+    border-bottom: 1px solid #34343b;
+}
+QDialog#WhatsNewDialog QFrame#WhatsNewStage QLabel { background: transparent; }
+QDialog#WhatsNewDialog QLabel#WhatsNewTitle {
+    font-family: "Ysabeau", "Georgia"; font-size: 30px; font-weight: 600; color: #ffffff;
+}
+QDialog#WhatsNewDialog QLabel#WhatsNewSpan { color: #a6a6b0; }
+
+QListWidget#WhatsNewVersions {
+    background-color: #09090a;
+    border: none;
+    border-right: 1px solid #202024;
+    padding: 14px 8px;
+    outline: none;
+}
+QListWidget#WhatsNewVersions::item {
+    color: #8e8e98;
+    border-radius: 6px;
+    padding: 8px 10px;
+    border-left: 2px solid transparent;
+    margin-bottom: 4px;
+}
+QListWidget#WhatsNewVersions::item:hover { color: #e4e4e7; }
+QListWidget#WhatsNewVersions::item:selected { background-color: #1d1d22; border-left-color: #ffffff; color: #ffffff; }
+
+QTextBrowser#WhatsNewText {
+    background: transparent;
+    border: none;
+    color: #c9c9d1;
+    selection-background-color: #2563eb;
+}
+QTextBrowser#WhatsNewText QScrollBar:vertical { background: transparent; width: 8px; }
+QTextBrowser#WhatsNewText QScrollBar::handle:vertical { background: #2c2c32; border-radius: 4px; min-height: 30px; }
+QTextBrowser#WhatsNewText QScrollBar::add-line:vertical,
+QTextBrowser#WhatsNewText QScrollBar::sub-line:vertical { height: 0; }
+
+QPushButton#PrimaryButton {
+    background: #f2f2f4;
+    border: none;
+    border-radius: 6px;
+    color: #0f0f11;
+    font-weight: 600;
+    padding: 8px 24px;
+}
+QPushButton#PrimaryButton:hover { background: #ffffff; }

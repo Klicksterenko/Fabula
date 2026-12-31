@@ -111,3 +111,6 @@ PROMPT_BUILDER_DIALOG_QSS = _load_qss("prompt_builder_dialog.qss")
 
 CHAT_HISTORY_DIALOG_QSS = _load_qss("chat_history_dialog.qss")
 """Стили модального окна истории чата"""
+
+WHATS_NEW_DIALOG_QSS = _load_qss("whats_new_dialog.qss")
+"""Стили окна «Что нового»."""

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 _API = "https://api.github.com/repos/Klicksterenko/Fabula/releases/latest"
+_LIST_API = _API.removesuffix("/latest") + "?per_page=100"
 _HEADERS = {"User-Agent": "Fabula-Updater", "Accept": "application/vnd.github+json"}
 ASSET_NAME = "FabulaSetup.exe"
 
@@ -19,6 +20,38 @@ class Release:
     version: str
     url: str
     sha256: str
+
+
+@dataclass(frozen=True, slots=True)
+class ReleaseNotes:
+    version: str
+    date: str
+    body: str
+
+
+def fetch_notes(after: str, up_to: str) -> list[ReleaseNotes]:
+    """Заметки релизов ``after < версия <= up_to``, новые сверху."""
+    request = urllib.request.Request(_LIST_API, headers=_HEADERS)
+    with urllib.request.urlopen(request, timeout=10) as response:
+        data = json.load(response)
+
+    found = []
+    for item in data:
+        if item.get("draft") or item.get("prerelease"):
+            continue
+        try:
+            key = _parse(str(item.get("tag_name", "")))
+        except ValueError:
+            continue
+        if _parse(after) < key <= _parse(up_to):
+            date = str(item.get("published_at", ""))[:10]
+            note = ReleaseNotes(
+                ".".join(map(str, key)),
+                ".".join(reversed(date.split("-"))),
+                str(item.get("body") or "").replace("\r\n", "\n").strip(),
+            )
+            found.append((key, note))
+    return [note for _, note in sorted(found, key=lambda p: p[0], reverse=True)]
 
 
 def _parse(version: str) -> tuple[int, ...]:
