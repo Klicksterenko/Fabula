@@ -106,6 +106,36 @@
         if (!parsed || parsed.messages.length === 0) return;
         if (!parsed.session_id) parsed.session_id = getSessionIdFromUrl();
 
+        const sourceData = data?.data?.biz_data || data?.biz_data || data?.data || data;
+        const rawMessages = Array.isArray(sourceData?.chat_messages)
+            ? sourceData.chat_messages
+            : [];
+
+        const session = sourceData?.chat_session || {};
+        const lastBranch = parsed.messages[parsed.messages.length - 1];
+
+        console.log('[RP History Debug]', {
+            source: sourceLabel,
+            session_id: parsed.session_id,
+            current_message_id: session.current_message_id ?? null,
+
+            raw_count: rawMessages.length,
+            branch_count: parsed.messages.length,
+
+            raw_tail: rawMessages.slice(-3).map(m => ({
+                id: m?.message_id ?? null,
+                parent_id: m?.parent_id ?? null,
+                role: m?.role ?? null
+            })),
+
+            branch_last: lastBranch ? {
+                id: lastBranch.id,
+                parent_id: lastBranch.parent_id,
+                role: lastBranch.role,
+                content_length: (lastBranch.content || '').length
+            } : null
+        });
+
         const sig = makeHistorySignature(parsed);
 
         // Если ждём изменения после генерации, но запись в IndexedDB ещё старая —
@@ -116,8 +146,10 @@
         }
 
         window.__rpLastHistorySignature = sig;
+        parsed.source = sourceLabel;
         console.log(`[RP History] Получено из ${sourceLabel}:`, parsed.messages.length, 'сообщ.');
         window.__rpLastHistoryPayload = parsed;
+
         flushHistoryToPython();
     }
 

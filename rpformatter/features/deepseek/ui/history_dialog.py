@@ -308,6 +308,14 @@ class ChatHistoryDialog(QDialog):
         return btn.property("filter_key") if btn else "all"
 
     def _apply_filter(self) -> None:
+        self._rebuild_filter()
+
+    def _rebuild_filter(
+            self,
+            preferred_id=None,
+            preferred_index=None,
+            follow_tail=False,
+    ) -> None:
         query = self._search.text().strip().lower()
         role_val = self._active_filter_key()
         self._filtered = []
@@ -337,7 +345,36 @@ class ChatHistoryDialog(QDialog):
         self._shown_lbl.setText(f"Показано: {len(self._filtered)} из {len(self._all_messages)}")
 
         if self._filtered:
-            self._list.setCurrentRow(len(self._filtered) - 1)
+            selected_row = None
+
+            if follow_tail:
+                selected_row = len(self._filtered) - 1
+
+            elif preferred_id is not None:
+                selected_row = next(
+                    (
+                        row
+                        for row, (_, msg) in enumerate(self._filtered)
+                        if msg.get("id") == preferred_id
+                    ),
+                    None,
+                )
+
+            if selected_row is None and preferred_index is not None:
+                selected_row = next(
+                    (
+                        row
+                        for row, (index, _) in enumerate(self._filtered)
+                        if index == preferred_index + 1
+                    ),
+                    None,
+                )
+
+            if selected_row is None:
+                selected_row = len(self._filtered) - 1
+
+            self._list.setCurrentRow(selected_row)
+
         else:
             self._current_msg = None
             self._viewer.clear()
@@ -493,3 +530,172 @@ class ChatHistoryDialog(QDialog):
             lines.append(f"## #{idx} — {who}\n\n{(m.get('content') or '').strip()}\n")
         with open(path, "w", encoding="utf-8") as f:
             f.write("\n---\n\n".join(lines))
+
+    def set_messages(self, messages: list[dict]) -> None:
+        # Если пользователь находился на последней отображаемой реплике,
+        # продолжаем следовать за концом истории.
+        was_following_tail = (
+                bool(self._filtered)
+                and self._list.currentRow() == len(self._filtered) - 1
+        )
+
+        preferred_id = (
+            self._current_msg.get("id")
+            if self._current_msg else None
+        )
+
+        preferred_index = None
+        if self._current_msg is not None:
+            preferred_index = next(
+                (
+                    i for i, msg in enumerate(self._all_messages)
+                    if msg is self._current_msg
+                ),
+                None,
+            )
+
+        self._all_messages = [dict(m) for m in (messages or [])]
+
+        total_words = sum(
+            len((m.get("content") or "").split())
+            for m in self._all_messages
+        )
+
+        self._subtitle_lbl.setText(
+            f"Всего ходов: {len(self._all_messages)} · "
+            f"Общий объём: {total_words:,} слов".replace(",", " ")
+        )
+
+        self._rebuild_filter(
+            preferred_id=preferred_id,
+            preferred_index=preferred_index,
+            follow_tail=was_following_tail,
+        )
+
+        last_id = (
+            self._all_messages[-1].get("id")
+            if self._all_messages else None
+        )
+
+        print(
+            f"[RP History Dialog] Обновлено: "
+            f"{len(self._all_messages)} сообщений; "
+            f"последний ID={last_id}; "
+            f"следование за концом={was_following_tail}"
+        )
+
+    def update_streamed_message(self, content: str) -> None:
+        """Обновляет последнюю реплику без перестройки всей истории."""
+
+        content = (content or "").strip()
+        if not content:
+            return
+
+        was_following_tail = (
+                bool(self._filtered)
+                and self._list.currentRow() == len(self._filtered) - 1
+        )
+
+        # При регенерации обновляем уже существующий ответ.
+        # При обычной генерации создаём временную карточку ассистента.
+        if (
+                self._all_messages
+                and self._all_messages[-1].get("role") == "assistant"
+        ):
+            msg = self._all_messages[-1]
+        else:
+            msg = {
+                "id": None,
+                "parent_id": (
+                    self._all_messages[-1].get("id")
+                    if self._all_messages else None
+                ),
+                "role": "assistant",
+                "content": "",
+                "thinking": "",
+                "inserted_at": None,
+            }
+            self._all_messages.append(msg)
+
+        msg["content"] = content
+
+        display_index = len(self._all_messages)
+        role_val = self._active_filter_key()
+        query = self._search.text().strip().lower()
+
+        role = msg.get("role", "assistant")
+        text_content = msg.get("content") or ""
+        thinking = msg.get("thinking") or ""
+
+        matches = True
+
+        if role_val == "user" and role != "user":
+            matches = False
+        elif role_val == "assistant" and role != "assistant":
+            matches = False
+        elif role_val == "thinking" and not thinking.strip():
+            matches = False
+
+        if query and query not in text_content.lower() and query not in thinking.lower():
+            matches = False
+
+        # Ищем карточку последнего сообщения в текущем фильтре.
+        row = next(
+            (
+                i for i, (index, _) in enumerate(self._filtered)
+                if index == display_index
+            ),
+            None,
+        )
+
+        if matches:
+            if row is None:
+                item = QListWidgetItem()
+                self._list.addItem(item)
+                self._filtered.append((display_index, msg))
+                row = len(self._filtered) - 1
+            else:
+                self._filtered[row] = (display_index, msg)
+                item = self._list.item(row)
+
+            # Перерисовываем только одну карточку.
+            old_widget = self._list.itemWidget(item)
+            if old_widget:
+                old_widget.deleteLater()
+
+            card = _TurnCardWidget(display_index, msg, self._list)
+            item.setSizeHint(
+                QSize(0, max(68, card.sizeHint().height()))
+            )
+            self._list.setItemWidget(item, card)
+
+            if was_following_tail or self._current_msg is msg:
+                self._list.setCurrentRow(row)
+                self._on_row_selected(row)
+
+        else:
+            # Если обновлённая реплика больше не подходит под фильтр,
+            # убираем только её карточку.
+            if row is not None:
+                item = self._list.item(row)
+                old_widget = self._list.itemWidget(item)
+
+                self._list.takeItem(row)
+                self._filtered.pop(row)
+
+                if old_widget:
+                    old_widget.deleteLater()
+
+            if not self._filtered:
+                self._current_msg = None
+                self._viewer.clear()
+                self._meta_lbl.setText("Ничего не найдено")
+
+            elif was_following_tail:
+                last_row = len(self._filtered) - 1
+                self._list.setCurrentRow(last_row)
+                self._on_row_selected(last_row)
+
+        self._shown_lbl.setText(
+            f"Показано: {len(self._filtered)} из {len(self._all_messages)}"
+        )

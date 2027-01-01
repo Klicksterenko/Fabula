@@ -242,16 +242,30 @@ class RPFormatterWindow(QMainWindow):
         self.output_editor.setFocus()
         QTimer.singleShot(0, self._apply_responsive_sizes)
 
-    def _open_chat_history(self) -> None:
-        self.deepseek.web_view.page().runJavaScript(
-            "if (window.__rpRefreshHistory) window.__rpRefreshHistory();"
-        )
-        QTimer.singleShot(120, self._show_chat_history_dialog)
+    def _open_chat_history(self):
+        dlg = ChatHistoryDialog(self.deepseek.get_all_messages(), self)
 
-    def _show_chat_history_dialog(self) -> None:
-        msgs = self.deepseek.get_all_messages()
-        dlg = ChatHistoryDialog(msgs, self)
-        dlg.exec()
+        update_slot = dlg.set_messages
+        stream_slot = dlg.update_streamed_message
+
+        self.deepseek.chat_history_updated.connect(update_slot)
+        self.deepseek.chat_stream_updated.connect(stream_slot)
+
+        try:
+            self.deepseek.web_view.page().runJavaScript(
+                "if (window.__rpRefreshHistory) window.__rpRefreshHistory();"
+            )
+            dlg.exec()
+        finally:
+            try:
+                self.deepseek.chat_history_updated.disconnect(update_slot)
+            except (RuntimeError, TypeError):
+                pass
+
+            try:
+                self.deepseek.chat_stream_updated.disconnect(stream_slot)
+            except (RuntimeError, TypeError):
+                pass
 
     def _on_left_tab_changed(self, index: int) -> None:
         if index == 1:
@@ -407,7 +421,6 @@ class RPFormatterWindow(QMainWindow):
         self.editor_panel.refresh_settings_titles(self.setting_titles, select_key=title)
         if title != self.current_prompt_key:
             self._on_prompt_changed(title)
-
 
     def _on_editor_font_size_changed(self, point_size: int) -> None:
         """Сохраняет новый размер шрифта редактора из Ctrl+Wheel.

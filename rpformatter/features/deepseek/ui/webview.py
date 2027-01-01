@@ -58,7 +58,7 @@ from __future__ import annotations
 
 import json
 
-from PySide6.QtCore import Qt, QUrl, QTimer
+from PySide6.QtCore import Qt, QUrl, QTimer, Signal
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineScript
 from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -82,6 +82,9 @@ class DeepSeekWebContainer(QWidget):
     вынести в отдельный модуль, вынесено: контейнер остаётся
     читаемым и меняется только при добавлении нового сервиса.
     """
+
+    chat_history_updated = Signal(list)
+    chat_stream_updated = Signal(str)
 
     def __init__(self, parent: QWidget | None = None):
         """Создаёт контейнер и все вложенные сервисы.
@@ -148,6 +151,7 @@ class DeepSeekWebContainer(QWidget):
         self._bridge.chatHistoryReceived.connect(self._on_chat_history)
         self._chat_session_id: str = ""
         self._chat_messages: list[dict] = []
+        self._pending_user_message: dict | None = None
 
         # Состояние recovery-машины.
         self._loop_handling_in_progress = False
@@ -222,6 +226,9 @@ class DeepSeekWebContainer(QWidget):
         self._pending_warning = ""
         self._chat_session_id = ""
         self._chat_messages = []
+        self._pending_user_message = None
+
+        self.chat_history_updated.emit([])
 
         self.web_view.load(qurl)
 
@@ -276,29 +283,126 @@ class DeepSeekWebContainer(QWidget):
             self._last_content_text = ""
 
         if text.strip():
+            user_text = text.strip()
+
+            # Запоминаем последнюю подтверждённую запись активной ветки.
+            base_last_id = next(
+                (
+                    message.get("id")
+                    for message in reversed(self._chat_messages)
+                    if message.get("id") is not None
+                ),
+                None,
+            )
+
+            base_count = len(self._chat_messages)
+
+            parent_id = (
+                self._chat_messages[-1].get("id")
+                if self._chat_messages else None
+            )
+
             self._chat_messages.append({
                 "id": None,
-                "parent_id": self._chat_messages[-1]["id"] if self._chat_messages else None,
+                "parent_id": parent_id,
                 "role": "user",
-                "content": text.strip(),
+                "content": user_text,
                 "thinking": "",
                 "inserted_at": None,
             })
+
+            self._pending_user_message = {
+                "session_id": self._chat_session_id,
+                "base_last_id": base_last_id,
+                "base_count": base_count,
+                "content": user_text,
+            }
+
+            print(
+                f"[RP History Python] Ожидание фиксации сообщения: "
+                f"base_id={base_last_id}, base_count={base_count}"
+            )
+
+        self.chat_history_updated.emit(self.get_all_messages())
 
         self._text_sender.send(text, callback)
 
     def _on_chat_history(self, payload: dict) -> None:
         session_id = payload.get("session_id") or ""
         msgs = payload.get("messages")
+
         if not isinstance(msgs, list) or not msgs:
             return
 
+        new_messages = [dict(m) for m in msgs]
+
+        source = payload.get("source", "unknown")
+
+        pending = self._pending_user_message
+
+        if pending:
+            pending_session = pending.get("session_id")
+
+            # Ожидание относится только к текущему чату.
+            if (
+                    pending_session
+                    and session_id
+                    and pending_session != session_id
+            ):
+                self._pending_user_message = None
+
+            else:
+                incoming_last_id = new_messages[-1].get("id")
+
+                # Проверяем, не прислал ли источник ту же старую ветку,
+                # которая существовала до отправки пользовательского сообщения.
+                same_old_branch = (
+                        incoming_last_id == pending.get("base_last_id")
+                        and len(new_messages) <= pending.get("base_count", 0)
+                )
+
+                if same_old_branch:
+                    print(
+                        f"[RP History Python] Отложен устаревший снимок "
+                        f"из {source}: "
+                        f"last_id={incoming_last_id}, "
+                        f"messages={len(new_messages)}. "
+                        f"Ожидаем обновления активной ветки."
+                    )
+                    return
+
+                # Получили снимок с продвижением ветки.
+                self._pending_user_message = None
+
+        if (
+                source != "IndexedDB"
+                and session_id
+                and session_id == self._chat_session_id
+                and len(new_messages) < len(self._chat_messages)
+        ):
+            print(
+                f"[RP History Python] Игнорирован неполный снимок из {source}: "
+                f"{len(new_messages)} < {len(self._chat_messages)} сообщ."
+            )
+            return
+
+        # Защита от повторного получения идентичного снимка.
+        if (
+                session_id == self._chat_session_id
+                and new_messages == self._chat_messages
+        ):
+            return
+
         self._chat_session_id = session_id
-        self._chat_messages = [dict(m) for m in msgs]
+        self._chat_messages = new_messages
 
         self._last_content_text = ""
 
-        print(f"[RP History Python] Загружено сообщений в память: {len(self._chat_messages)}")
+        source = payload.get("source", "unknown")
+
+        print(f"[RP History Python] История обновлена из {source}: {len(self._chat_messages)} сообщ.")
+
+        self.chat_history_updated.emit(self.get_all_messages())
 
     def get_all_messages(self) -> list[dict]:
         """Возвращает актуальный список всех сообщений активной ветки диалога."""
@@ -306,10 +410,7 @@ class DeepSeekWebContainer(QWidget):
         live = self._last_content_text.strip()
         if live:
             if result and result[-1].get("role") == "assistant":
-                # Подменяем из стрима ТОЛЬКО если у сообщения ещё нет ID (идёт генерация)
-                # или контент в базе пустой, либо стрим реально длиннее
-                if result[-1].get("id") is None or len(live) > len(result[-1].get("content") or ""):
-                    result[-1]["content"] = live
+                result[-1]["content"] = live
             else:
                 result.append({
                     "id": None,
@@ -391,21 +492,10 @@ class DeepSeekWebContainer(QWidget):
     # ------------------------------ обработка потоков
 
     def _on_text_stream(self, text: str) -> None:
-        """Content-поток: обычный ответ модели.
-
-        Помимо проверки на зацикливание, метод обновляет
-        ``_last_content_text`` и запускает проверку на межответные
-        повторы. Если ``InterResponseGuard`` находит совпадение с
-        предыдущими ответами — срабатывает
-        :meth:`_handle_inter_response_repetition`.
-
-        Args:
-            text: Полный текущий текст последнего сообщения модели.
-        """
-        if self._loop_handling_in_progress:
-            return
+        """Принимает актуальный текст генерируемого ответа."""
 
         self._last_content_text = text
+        self.chat_stream_updated.emit(text)
 
     def _handle_inter_response_repetition(self, match) -> None:
         """Реакция на межответный повтор.
